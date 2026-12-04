@@ -3,30 +3,28 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Metro Rail Live</title>
+    <title>Metro Live</title>
 
-    <link rel="stylesheet" href="https://lacmta.github.io/design-system/dist/css/styles.css" />
-    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
     <link rel="stylesheet" href="main.css" />
-
-    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   </head>
 
   <body>
     <main id="app">
-      <section id="map" aria-label="Map of live Metro Rail trains"></section>
+      <section id="map" aria-label="Map of live Metro trains, buses and bike share stations"></section>
 
-      <header class="panel" id="header">
-        <div class="header-top">
-          <div class="brand">
+      <header class="card app-panel" id="header">
+        <div class="card-body">
+          <div class="d-flex align-items-center gap-2">
             <span class="brand-mark" aria-hidden="true">M</span>
-            <div>
-              <h1 class="brand-title">Metro Rail Live</h1>
+            <div class="min-w-0">
+              <h1 class="brand-title">Metro Live</h1>
               <p class="brand-status">
                 <span class="status-dot" aria-hidden="true"></span>
                 <span id="update-time">Connecting…</span>
@@ -34,25 +32,48 @@
             </div>
           </div>
 
-          <div class="stat" title="Trains currently on the map">
-            <span class="stat-value" id="vehicle-count">0</span>
-            <span class="stat-label">trains</span>
-          </div>
+          <ul class="list-group list-group-flush layer-list" aria-label="Map layers">
+            <li class="list-group-item" data-layer-row="rail">
+              <div class="form-check form-switch m-0">
+                <input class="form-check-input" type="checkbox" role="switch" id="layer-rail" data-layer-toggle="rail" checked />
+                <label class="form-check-label" for="layer-rail">Rail</label>
+              </div>
+              <span class="layer-count" data-layer-count="rail">0 trains</span>
+              <ul class="legend" id="rail-legend" aria-label="Rail lines"></ul>
+            </li>
+            <li class="list-group-item" data-layer-row="bus">
+              <div class="form-check form-switch m-0">
+                <input class="form-check-input" type="checkbox" role="switch" id="layer-bus" data-layer-toggle="bus" checked />
+                <label class="form-check-label" for="layer-bus">Bus</label>
+              </div>
+              <span class="layer-count" data-layer-count="bus">0 buses</span>
+              <ul class="legend" id="bus-legend" aria-label="Bus service types"></ul>
+            </li>
+            <li class="list-group-item" data-layer-row="bike">
+              <div class="form-check form-switch m-0">
+                <input class="form-check-input" type="checkbox" role="switch" id="layer-bike" data-layer-toggle="bike" checked />
+                <label class="form-check-label" for="layer-bike">Bike Share</label>
+              </div>
+              <span class="layer-count" data-layer-count="bike">Loading…</span>
+              <ul class="legend" aria-label="Bike availability">
+                <li><span class="legend-dot bike-ok"></span>3+ bikes</li>
+                <li><span class="legend-dot bike-low"></span>1–2</li>
+                <li><span class="legend-dot bike-empty"></span>None</li>
+              </ul>
+            </li>
+          </ul>
         </div>
-
-        <ul class="legend" aria-label="Lines">
-          <li><img src="https://lacmta.github.io/metro-iconography/Service_ALine.svg" alt="" />A Line</li>
-          <li><img src="https://lacmta.github.io/metro-iconography/Service_BLine.svg" alt="" />B Line</li>
-          <li><img src="https://lacmta.github.io/metro-iconography/Service_CLine.svg" alt="" />C Line</li>
-          <li><img src="https://lacmta.github.io/metro-iconography/Service_DLine.svg" alt="" />D Line</li>
-          <li><img src="https://lacmta.github.io/metro-iconography/Service_ELine2.svg" alt="" />E Line</li>
-          <li><img src="https://lacmta.github.io/metro-iconography/Service_KLine.svg" alt="" />K Line</li>
-        </ul>
       </header>
 
-      <aside id="trippanel" class="panel" hidden aria-live="polite"></aside>
+      <aside id="trip-panel" class="card app-panel" hidden aria-live="polite"></aside>
     </main>
 
-    <script src="map.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/util.js"></script>
+    <script src="js/feeds.js"></script>
+    <script src="js/vehicles.js"></script>
+    <script src="js/bikeshare.js"></script>
+    <script src="js/app.js"></script>
   </body>
 </html>
