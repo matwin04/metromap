@@ -84,7 +84,7 @@ function renderBikeStations() {
     bikes += summary.bikes;
 
     if (!station.marker) {
-      station.marker = L.marker([lat, lon], { icon: bikeIcon(summary), keyboard: false })
+      station.marker = L.marker([lat, lon], { icon: bikeIcon(summary), keyboard: false, zIndexOffset: -500 })
         .bindPopup(() => bikePopup(id), { className: "app-popup", maxWidth: 260 })
         .addTo(layers.bike);
     } else {

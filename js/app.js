@@ -12,15 +12,13 @@ const map = L.map("map", {
 
 L.control.zoom({ position: "bottomright" }).addTo(map);
 
-L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-  maxZoom: 20,
-  subdomains: "abcd",
-  attribution:
-    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+// OpenStreetMap's own tiles: open data, no API key. main.css tones them down so
+// the coloured markers stand out.
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  className: "basemap",
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 }).addTo(map);
-
-// Buses draw on one canvas: thousands of DOM markers would be slow.
-const busRenderer = L.canvas({ padding: 0.5 });
 
 // Bike stations sit under buses, which sit under trains.
 const layers = {
@@ -95,13 +93,13 @@ function renderLegend() {
 // =========================
 
 function syncZoomClass() {
-  map.getContainer().classList.toggle("is-detail", map.getZoom() >= DETAIL_ZOOM);
+  const zoom = map.getZoom();
+  map.getContainer().classList.toggle("is-labeled", zoom >= LABEL_ZOOM);
+  map.getContainer().classList.toggle("is-detail", zoom >= DETAIL_ZOOM);
 }
 
-map.on("zoomend", () => {
-  syncZoomClass();
-  resizeBuses();
-});
+map.on("zoomend", syncZoomClass);
+map.on("moveend", syncAllBuses);
 
 map.on("click", () => {
   if (selectedKey) closeTripPanel();

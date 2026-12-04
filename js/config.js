@@ -57,6 +57,7 @@ const ANIMATE_MIN_ZOOM = 12; // below this, markers jump instead of gliding (che
 const RECONNECT_MS = 5000;
 const PING_MS = 30000;
 
+const LABEL_ZOOM = 12; // bus route numbers at or above this zoom (dots below)
 const DETAIL_ZOOM = 14; // larger train markers + bike counts at or above this zoom
 const LAYERS_STORAGE_KEY = "metromap.layers";
 

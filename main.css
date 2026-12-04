@@ -253,6 +253,7 @@ body {
 }
 
 .vm,
+.bus-pin,
 .bike-pin {
   position: absolute;
   left: 0;
@@ -281,6 +282,43 @@ body {
 .vm.is-selected {
   outline: 3px solid #111827;
   outline-offset: 2px;
+}
+
+/* buses: a dot when zoomed out, a route-number pill when zoomed in */
+.bus-pin {
+  display: grid;
+  place-items: center;
+  min-width: 8px;
+  height: 8px;
+  padding: 0;
+  overflow: hidden;
+  font-size: 0;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--route, var(--accent));
+  border: 1.5px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.is-labeled .bus-pin {
+  min-width: 26px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.is-detail .bus-pin {
+  height: 20px;
+  font-size: 12px;
+}
+
+.bus-pin.is-selected {
+  outline: 3px solid #111827;
+  outline-offset: 1px;
 }
 
 /* bike stations: a dot when zoomed out, a bike count when zoomed in */
@@ -319,6 +357,11 @@ body {
 
 .leaflet-container {
   font-family: var(--bs-body-font-family);
+}
+
+/* soften the standard OSM colours so markers stay the focus */
+.basemap {
+  filter: saturate(0.35) brightness(1.04) contrast(0.92);
 }
 
 .leaflet-tooltip {
