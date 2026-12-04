@@ -1,41 +1,43 @@
 /* =========================
    TOKENS
+   Bootstrap provides the base styles and components; this file only adds the
+   map layout, markers and the trip panel on top.
 ========================= */
 
 :root {
+  --bs-body-font-family: "IBM Plex Sans", Arial, Helvetica, sans-serif;
+  --bs-body-color: #111827;
+  --bs-secondary-color: #6b7280;
+  --bs-border-radius-lg: 14px;
+
   --bg: #e5e7eb;
   --panel: rgba(255, 255, 255, 0.92);
-  --panel-solid: #ffffff;
   --border: rgba(17, 24, 39, 0.08);
-  --text: #111827;
   --text-muted: #6b7280;
   --text-faint: #9ca3af;
   --accent: #e16710; /* Metro orange */
   --live: #16a34a;
-  --radius: 14px;
+  --bike-ok: #16a34a;
+  --bike-low: #f59e0b;
+  --bike-empty: #9ca3af;
   --shadow: 0 8px 24px rgba(17, 24, 39, 0.12), 0 1px 3px rgba(17, 24, 39, 0.08);
-  --font: "IBM Plex Sans", Arial, Helvetica, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-}
-
-* {
-  box-sizing: border-box;
 }
 
 html,
 body {
-  width: 100%;
   height: 100%;
   margin: 0;
-  padding: 0;
 }
 
 body {
   overflow: hidden;
   background: var(--bg);
-  color: var(--text);
-  font-family: var(--font);
   -webkit-font-smoothing: antialiased;
+}
+
+.min-w-0 {
+  min-width: 0;
 }
 
 /* =========================
@@ -44,7 +46,6 @@ body {
 
 #app {
   position: relative;
-  width: 100%;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
@@ -54,42 +55,32 @@ body {
   position: absolute;
   inset: 0;
   background: var(--bg);
+  font-family: inherit;
 }
 
-/* =========================
-   PANEL
-========================= */
-
-.panel {
+.app-panel {
+  position: absolute;
+  z-index: 1000; /* above Leaflet panes (≤ 700) */
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--bs-border-radius-lg);
   box-shadow: var(--shadow);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
 
+/* =========================
+   HEADER
+========================= */
+
 #header {
-  position: absolute;
   top: 16px;
   left: 16px;
-  z-index: 2;
   width: 300px;
-  padding: 14px 16px;
 }
 
-.header-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
+#header .card-body {
+  padding: 14px 16px 6px;
 }
 
 .brand-mark {
@@ -107,12 +98,10 @@ body {
 
 .brand-title {
   margin: 0;
-  font-family: var(--font);
   font-size: 16px;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.01em;
-  color: var(--text);
 }
 
 .brand-status {
@@ -142,149 +131,254 @@ body {
 }
 
 @keyframes pulse {
-  0% {
+  from {
     transform: scale(1);
     opacity: 0.6;
   }
-  100% {
+  to {
     transform: scale(2.6);
     opacity: 0;
   }
 }
 
-.stat {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  line-height: 1;
-}
-
-.stat-value {
-  font-family: var(--mono);
-  font-size: 22px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.stat-label {
-  margin-top: 3px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-faint);
-}
-
 /* =========================
-   LEGEND
+   LAYERS + LEGEND
 ========================= */
 
-.legend {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px 10px;
-  margin: 12px 0 0;
-  padding: 12px 0 0;
+.layer-list {
+  margin-top: 12px;
   border-top: 1px solid var(--border);
+}
+
+.layer-list .list-group-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 10px 0;
+  background: transparent;
+  border-color: var(--border);
+}
+
+.layer-list .form-check-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.form-check-input:checked {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+.form-switch .form-check-input:focus:not(:checked) {
+  --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23f0b48a'/%3e%3c/svg%3e");
+}
+
+.form-check-input:focus {
+  border-color: color-mix(in srgb, var(--accent) 50%, #fff);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.layer-count {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.legend {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 2px 0 0;
+  padding: 0;
   list-style: none;
 }
 
 .legend li {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0;
+  gap: 5px;
   font-size: 12px;
   font-weight: 500;
   color: var(--text-muted);
   white-space: nowrap;
 }
 
-.legend img {
+.legend .route-icon {
   width: 18px;
   height: 18px;
 }
 
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--route, var(--accent));
+  box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgba(17, 24, 39, 0.15);
+}
+
+.legend-dot.bike-ok {
+  background: var(--bike-ok);
+}
+.legend-dot.bike-low {
+  background: var(--bike-low);
+}
+.legend-dot.bike-empty {
+  background: var(--bike-empty);
+}
+
+.list-group-item.is-off .legend,
+.list-group-item.is-off .layer-count {
+  opacity: 0.45;
+}
+
+.route-pill {
+  --bs-badge-padding-x: 0.45em;
+  --bs-badge-font-size: 0.72em;
+  background: var(--route, var(--accent));
+  color: #fff;
+}
+
 /* =========================
    MARKERS
+   divIcons use a zero-size anchor; the visible element is centred on it.
 ========================= */
 
-.marker {
+.vm-anchor {
+  background: none;
+  border: 0;
+}
+
+.vm,
+.bike-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  cursor: pointer;
   transition:
     width 0.15s ease,
     height 0.15s ease;
 }
 
-/* =========================
-   POPUP
-========================= */
-
-.vehicle-popup .maplibregl-popup-content {
-  padding: 0;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: var(--shadow);
-  font-family: var(--font);
-  color: var(--text);
+/* trains */
+.vm {
+  width: 18px;
+  height: 18px;
+  background: #fff no-repeat center / cover;
+  box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
-.vehicle-popup .maplibregl-popup-close-button {
-  top: 8px;
-  right: 8px;
+.is-detail .vm {
+  width: 28px;
+  height: 28px;
+}
+
+.vm.is-selected {
+  outline: 3px solid #111827;
+  outline-offset: 2px;
+}
+
+/* bike stations: a dot when zoomed out, a bike count when zoomed in */
+.bike-pin {
+  display: grid;
+  place-items: center;
+  width: 9px;
+  height: 9px;
+  overflow: hidden;
+  font-size: 0;
+  font-weight: 700;
+  color: #fff;
+  background: var(--bike-ok);
+  border: 1.5px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.bike-pin.low {
+  background: var(--bike-low);
+}
+.bike-pin.empty,
+.bike-pin.closed {
+  background: var(--bike-empty);
+}
+
+.is-detail .bike-pin {
   width: 24px;
   height: 24px;
-  border-radius: 6px;
-  font-size: 18px;
-  line-height: 1;
-  color: var(--text-muted);
+  border-radius: 7px;
+  font-size: 12px;
 }
 
-.vehicle-popup .maplibregl-popup-close-button:hover {
-  background: rgba(17, 24, 39, 0.06);
-  color: var(--text);
+/* =========================
+   POPUPS + TOOLTIPS
+========================= */
+
+.leaflet-container {
+  font-family: var(--bs-body-font-family);
 }
 
-.vp {
-  width: 240px;
-  border-top: 4px solid var(--route, var(--accent));
+.leaflet-tooltip {
+  border: 0;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  font-size: 12px;
 }
 
-.vp-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 40px 10px 14px;
+.app-popup .leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  box-shadow: var(--shadow);
 }
 
-.vp-icon {
-  flex: none;
-  width: 30px;
-  height: 30px;
+.app-popup .leaflet-popup-content {
+  margin: 0;
+  width: 240px !important;
 }
 
-.vp-title {
+.bp {
+  padding: 12px 14px;
+}
+
+.bp > :first-child {
+  padding-right: 18px; /* room for the popup's close button */
+}
+
+.bp-kicker {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--bike-ok);
+}
+
+.bp-title {
   font-size: 15px;
   font-weight: 700;
   line-height: 1.2;
 }
 
-.vp-sub {
+.bp-sub {
   font-size: 12px;
   color: var(--text-muted);
 }
 
-.vp-next {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 14px;
-  padding: 10px 12px;
+.bp-stat {
+  padding: 8px;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--route, var(--accent)) 10%, #fff);
+  background: #f3f4f6;
 }
 
-.vp-next-label {
+.bp-stat strong {
   display: block;
+  font-family: var(--mono);
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.bp-stat span {
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
@@ -292,54 +386,26 @@ body {
   color: var(--text-muted);
 }
 
-.vp-next-stop {
-  font-family: var(--mono);
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.vp-eta {
-  font-size: 18px;
-  font-weight: 700;
-  white-space: nowrap;
-  color: var(--route, var(--accent));
-}
-
-.vp-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 12px;
-  margin: 0;
-  padding: 12px 14px 14px;
-}
-
-.vp-grid dt {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+.bp-foot {
+  margin-top: 8px;
+  font-size: 11px;
   color: var(--text-faint);
 }
 
-.vp-grid dd {
-  margin: 2px 0 0;
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
+.leaflet-control-zoom {
+  border: 0 !important;
+  border-radius: 10px !important;
+  box-shadow: var(--shadow) !important;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* =========================
    TRIP PANEL
 ========================= */
 
-#trippanel {
-  position: absolute;
+#trip-panel {
   top: 16px;
   right: 16px;
-  z-index: 2;
   display: flex;
   flex-direction: column;
   width: 320px;
@@ -348,7 +414,7 @@ body {
   border-top: 4px solid var(--route, var(--accent));
 }
 
-#trippanel[hidden] {
+#trip-panel[hidden] {
   display: none;
 }
 
@@ -366,6 +432,15 @@ body {
   height: 34px;
 }
 
+.route-pill.tp-icon {
+  display: grid;
+  place-items: center;
+  width: auto;
+  min-width: 34px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
 .tp-title {
   font-size: 16px;
   font-weight: 700;
@@ -379,22 +454,9 @@ body {
 
 .tp-close {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.tp-close:hover {
-  background: rgba(17, 24, 39, 0.06);
-  color: var(--text);
+  top: 14px;
+  right: 14px;
+  font-size: 12px;
 }
 
 .tp-status {
@@ -443,10 +505,7 @@ body {
   --status-bg: #fef3c7;
   --status-fg: #92400e;
 }
-.tp-status.very-late {
-  --status-bg: #fee2e2;
-  --status-fg: #991b1b;
-}
+.tp-status.very-late,
 .tp-status.canceled {
   --status-bg: #fee2e2;
   --status-fg: #991b1b;
@@ -497,7 +556,6 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 0;
   padding: 9px 0;
 }
 
@@ -595,22 +653,6 @@ body {
   color: var(--text-muted);
 }
 
-/* selected train on the map */
-.marker.is-selected {
-  outline: 3px solid #111827;
-  outline-offset: 2px;
-}
-
-/* =========================
-   MAP CONTROLS
-========================= */
-
-.maplibregl-ctrl-group {
-  border-radius: 10px !important;
-  box-shadow: var(--shadow) !important;
-  overflow: hidden;
-}
-
 /* =========================
    MOBILE
 ========================= */
@@ -621,33 +663,33 @@ body {
     left: 12px;
     right: 12px;
     width: auto;
-    padding: 12px 14px;
   }
 
+  #header .card-body {
+    padding: 10px 12px 4px;
+  }
+
+  /* toggles + counts only on small screens */
   .legend {
-    grid-template-columns: repeat(6, auto);
-    justify-content: space-between;
-    gap: 4px;
+    display: none;
+  }
+
+  .layer-list {
+    margin-top: 8px;
+  }
+
+  .layer-list .list-group-item {
+    padding: 6px 0;
   }
 
   /* trip panel becomes a bottom sheet */
-  #trippanel {
+  #trip-panel {
     top: auto;
     right: 0;
     bottom: 0;
     left: 0;
     width: auto;
     max-height: 55%;
-    border-radius: var(--radius) var(--radius) 0 0;
-  }
-
-  /* icons only on small screens */
-  .legend li {
-    font-size: 0;
-  }
-
-  .legend img {
-    width: 22px;
-    height: 22px;
+    border-radius: var(--bs-border-radius-lg) var(--bs-border-radius-lg) 0 0;
   }
 }

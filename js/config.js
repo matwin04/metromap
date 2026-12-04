@@ -1,0 +1,63 @@
+// =========================
+// CONFIG
+// Shared constants for every layer. Loaded first, before the other scripts.
+// =========================
+
+const ICON_BASE = "https://lacmta.github.io/metro-iconography/";
+
+// Rail lines we draw. Anything else (missing or unknown route_code) is skipped.
+const RAIL_ROUTES = {
+  801: { name: "A Line", badge: "A", color: "#0072BC", icon: ICON_BASE + "Service_ALine.svg" },
+  802: { name: "B Line", badge: "B", color: "#EB131B", icon: ICON_BASE + "Service_BLine.svg" },
+  803: { name: "C Line", badge: "C", color: "#58A738", icon: ICON_BASE + "Service_CLine.svg" },
+  805: { name: "D Line", badge: "D", color: "#A05DA5", icon: ICON_BASE + "Service_DLine.svg" },
+  804: { name: "E Line", badge: "E", color: "#FDB913", icon: ICON_BASE + "Service_ELine2.svg" },
+  807: { name: "K Line", badge: "K", color: "#E56DB1", icon: ICON_BASE + "Service_KLine.svg" }
+};
+
+// Bus service types, used for marker colours and the legend.
+const BUS_TYPES = {
+  local: { label: "Local", color: "#E16710" },
+  rapid: { label: "Rapid", color: "#D11F2E" },
+  brt: { label: "G / J Line", color: "#5B6670" }
+};
+
+// Bus routes that are branded as lettered lines.
+const BUS_LINES = {
+  901: { name: "G Line", badge: "G" },
+  910: { name: "J Line", badge: "J" },
+  950: { name: "J Line", badge: "J" }
+};
+
+// LA Metro realtime WebSockets: wss://api.metro.net/ws/{agency}/{endpoint}/{route codes (optional)}
+// https://lacmta.github.io/metro-api-v2/docs/websockets
+const WS_BASE = "wss://api.metro.net/ws";
+const FEEDS = {
+  rail: {
+    positions: `${WS_BASE}/LACMTA_Rail/vehicle_positions`,
+    tripUpdates: `${WS_BASE}/LACMTA_Rail/trip_updates`
+  },
+  bus: {
+    positions: `${WS_BASE}/LACMTA/vehicle_positions`,
+    // Bus trip updates are only opened for the selected bus's route (all routes is a lot of data).
+    tripUpdates: `${WS_BASE}/LACMTA/trip_updates`
+  }
+};
+
+// Metro Bike Share GBFS feed (https://bikeshare.metro.net/about/data)
+const GBFS_BASE = "https://gbfs.bcycle.com/bcycle_lametro/";
+const BIKE_STATUS_REFRESH_MS = 60000; // live bike / dock counts
+const BIKE_INFO_REFRESH_MS = 60 * 60000; // station names + locations rarely change
+
+const STALE_SECONDS = 120; // ignore positions older than this
+const REMOVE_AFTER_MS = 3 * 60000; // drop vehicles / trip updates not heard from in this long
+const PRUNE_MS = 15000;
+const ANIMATION_MS = 1000; // marker glide duration
+const ANIMATE_MIN_ZOOM = 12; // below this, markers jump instead of gliding (cheaper with lots of buses)
+const RECONNECT_MS = 5000;
+const PING_MS = 30000;
+
+const DETAIL_ZOOM = 14; // larger train markers + bike counts at or above this zoom
+const LAYERS_STORAGE_KEY = "metromap.layers";
+
+const MPS_TO_MPH = 2.23694;
