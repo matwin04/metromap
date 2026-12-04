@@ -50,53 +50,53 @@ function railIcon(route, selected) {
   });
 }
 
-function busRadius() {
-  const z = map.getZoom();
-  return z >= 16 ? 8 : z >= 14 ? 6 : z >= 12 ? 4.5 : 3;
-}
-
-function busStyle(route, selected) {
-  return {
-    radius: busRadius() + (selected ? 3 : 0),
-    color: selected ? "#111827" : "#fff",
-    weight: selected ? 3 : 1.5,
-    fillColor: route.color,
-    fillOpacity: 1
-  };
+// Bus pin with the route number (or G / J for the busway lines). Zoomed out, CSS shrinks it to a dot.
+function busIcon(route, selected) {
+  return L.divIcon({
+    className: "vm-anchor",
+    iconSize: [0, 0],
+    html: `<span class="bus-pin${selected ? " is-selected" : ""}" style="--route:${esc(route.color)}">${esc(route.badge)}</span>`
+  });
 }
 
 function styleVehicle(v) {
   const selected = v.key === selectedKey;
-  if (v.mode === "rail") v.marker.setIcon(railIcon(v.route, selected));
-  else {
-    v.marker.setStyle(busStyle(v.route, selected));
-    if (selected) v.marker.bringToFront();
-  }
+  v.marker.setIcon(v.mode === "rail" ? railIcon(v.route, selected) : busIcon(v.route, selected));
+  v.marker.setZIndexOffset((v.mode === "rail" ? 500 : 0) + (selected ? 1000 : 0));
 }
 
-function resizeBuses() {
+// Only buses near the viewport are kept on the map, so zoomed-in views stay light
+// even with every bus in the county streaming in.
+function syncBusVisibility(v, bounds = map.getBounds().pad(0.25)) {
+  const show = v.key === selectedKey || bounds.contains(v.marker.getLatLng());
+  if (show && !layers.bus.hasLayer(v.marker)) layers.bus.addLayer(v.marker);
+  else if (!show && layers.bus.hasLayer(v.marker)) layers.bus.removeLayer(v.marker);
+}
+
+function syncAllBuses() {
+  const bounds = map.getBounds().pad(0.25);
   for (const key in vehicles) {
-    if (vehicles[key].mode === "bus") styleVehicle(vehicles[key]);
+    if (vehicles[key].mode === "bus") syncBusVisibility(vehicles[key], bounds);
   }
 }
 
 function createVehicle(mode, id, route, data, latLng, ts) {
   const key = `${mode}:${id}`;
 
-  const marker =
-    mode === "rail"
-      ? L.marker(latLng, { icon: railIcon(route, false), keyboard: false })
-      : L.circleMarker(latLng, { renderer: busRenderer, bubblingMouseEvents: false, ...busStyle(route, false) });
+  const icon = mode === "rail" ? railIcon(route, false) : busIcon(route, false);
+  const marker = L.marker(latLng, { icon, keyboard: false, zIndexOffset: mode === "rail" ? 500 : 0 });
 
   marker
     .bindTooltip(() => {
       const v = vehicles[key];
       return v ? `<strong>${esc(v.route.name)}</strong> · ${esc(vehicleLabel(v))}` : "";
     }, { direction: "top", offset: mode === "rail" ? [0, -12] : [0, -6] })
-    .on("click", () => selectVehicle(key))
-    .addTo(layers[mode]);
+    .on("click", () => selectVehicle(key));
 
-  vehicles[key] = { key, mode, id, route, marker, timestamp: ts, lastSeen: Date.now(), data, anim: null };
+  const v = { key, mode, id, route, marker, timestamp: ts, lastSeen: Date.now(), data, anim: null };
+  vehicles[key] = v;
+  if (mode === "rail") marker.addTo(layers.rail);
+  else syncBusVisibility(v);
 }
 
 // Glide to the new position, or jump when gliding would be wasted work.
@@ -217,6 +217,7 @@ function handlePosition(mode, data) {
     }
 
     moveVehicle(existing, [lat, lng]);
+    if (mode === "bus") syncBusVisibility(existing);
   }
 
   if (key === selectedKey) renderTripPanel();
@@ -286,7 +287,10 @@ function selectVehicle(key) {
 function closeTripPanel() {
   const previous = vehicles[selectedKey];
   selectedKey = null;
-  if (previous) styleVehicle(previous);
+  if (previous) {
+    styleVehicle(previous);
+    if (previous.mode === "bus") syncBusVisibility(previous);
+  }
   closeBusTripFeed();
 
   const panel = document.getElementById("trip-panel");

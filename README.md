@@ -10,7 +10,7 @@ A live map of LA Metro: trains, buses and Metro Bike Share stations.
   [GBFS feed](https://bikeshare.metro.net/about/data), refreshed every minute.
 - Each layer can be switched on or off from the panel; the choice is remembered.
 
-Built with [Leaflet](https://leafletjs.com/) and [Bootstrap 5](https://getbootstrap.com/),
+Built with [Leaflet](https://leafletjs.com/) on [OpenStreetMap](https://www.openstreetmap.org/) tiles (no API key) and [Bootstrap 5](https://getbootstrap.com/),
 no build step.
 
 ## Running it
