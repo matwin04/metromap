@@ -1,14 +1,14 @@
 // =========================
 // STOPS
-// Metro rail stations and bus stops from data/stops.json, and each GTFS-realtime
-// agency's stops from data/{agency}.json (all built from static GTFS by
-// scripts/build_stops.py). Used for stop names in the side panel, the Stops map
+// Metro rail stations and bus stops from data/stops.json (built from Metro's static
+// GTFS by scripts/build_stops.py), and each GTFS-realtime agency's stops from the
+// server's /api/static/{agency}/stops. Used for stop names in the side panel, the Stops map
 // layer, and stop arrival boards.
 // =========================
 
 const stopIndex = {
   loaded: false, // Metro's file
-  agencyLoaded: {}, // mode -> true once data/{agency}.json is in
+  agencyLoaded: {}, // mode -> true once the agency's stops are in
   rail: {}, // station_id -> stop
   platforms: {}, // realtime platform stop_id -> station_id
   bus: {}, // stop_id -> stop
@@ -59,7 +59,7 @@ function loadStops() {
       stopsLoaded();
     }),
     ...RT_MODES.map((mode) =>
-      fetchJson(GTFS_RT_AGENCIES[mode].stops).then((data) => {
+      fetchJson(`${STATIC_API}/${encodeURIComponent(mode)}/stops`).then((data) => {
         for (const s of data.stops.map(toStop(mode))) stopIndex[mode][s.id] = s;
         stopIndex.aliases[mode] = data.aliases || {};
         stopIndex.routes[mode] = data.routes || {};
@@ -330,6 +330,14 @@ function arrivalRow(a, now) {
   const onMap = a.key && vehicles[a.key];
   const vehicle = a.vehicleId ? ` · ${esc(onMap ? vehicleLabel(vehicles[a.key]) : `${a.route.type === "Metro Rail" ? "Car" : "Bus"} ${a.vehicleId}`)}` : "";
   const when = a.realtime === false ? " · Scheduled" : delayText(a.stop.delay);
+  const kind =
+    a.realtime === false
+      ? `<i class="mdi mdi-calendar-clock tp-kind" title="Scheduled" aria-hidden="true"></i>`
+      : `<i class="mdi mdi-access-point tp-kind is-live" title="Live prediction" aria-hidden="true"></i>`;
+  const sched =
+    a.realtime !== false && a.stop.scheduled != null && Math.abs(a.stop.time - a.stop.scheduled) >= 60
+      ? `<small class="tp-sched"><i class="mdi mdi-calendar-clock" aria-hidden="true"></i>${formatClock(a.stop.scheduled)}</small>`
+      : "";
   return `
     <li>
       <button type="button" class="sp-arrival" ${onMap ? `data-vehicle="${esc(a.key)}"` : "disabled"}>
@@ -339,8 +347,9 @@ function arrivalRow(a, now) {
           <small>${esc(a.route.name)}${vehicle}${when}</small>
         </span>
         <span class="tp-stop-time${skipped ? " is-skipped" : ""}${a.realtime === false ? " is-scheduled" : ""}">
-          <strong>${skipped ? "Skipped" : formatMinutes(a.stop.time, now)}</strong>
+          <strong>${skipped ? "Skipped" : `${kind}${formatMinutes(a.stop.time, now)}`}</strong>
           <small>${formatClock(a.stop.time)}</small>
+          ${sched}
         </span>
       </button>
     </li>`;
@@ -366,11 +375,11 @@ function renderStopPanel(resetScroll = false) {
       : source === "swiftly"
         ? "No arrivals predicted right now."
         : source === "feed"
-          ? "No arrivals predicted right now."
+          ? `Nothing predicted or scheduled in the next ${SCHEDULE_MINUTES} minutes.`
           : "No arrivals reported yet. Predictions appear as vehicles report in.";
   const agency = GTFS_RT_AGENCIES[stop.mode];
   const sourceNote =
-    { swiftly: "Predictions from Swiftly", metro: "Swiftly unavailable · Metro live feed", feed: `Predictions from ${agency?.name}'s live feed` }[source] || "";
+    { swiftly: "Predictions from Swiftly", metro: "Swiftly unavailable · Metro live feed", feed: `Live predictions and timetable from ${agency?.name}` }[source] || "";
 
   const badges =
     stop.mode === "rail"
@@ -388,7 +397,7 @@ function renderStopPanel(resetScroll = false) {
   panel.style.setProperty("--route", stop.mode === "rail" ? "#1f2937" : agency?.color || "#6b7280");
   panel.innerHTML = `
     <div class="tp-head">
-      <span class="sp-icon ${stop.mode === "rail" ? "rail" : "bus"}" aria-hidden="true"${agency ? ` style="background:${esc(agency.color)}"` : ""}>${stop.mode === "rail" ? "M" : "B"}</span>
+      <span class="sp-icon ${stop.mode === "rail" ? "rail" : "bus"}" aria-hidden="true"${agency ? ` style="background:${esc(agency.color)}"` : ""}><i class="mdi ${stop.mode === "rail" ? "mdi-train" : "mdi-bus-stop"}"></i></span>
       <div class="min-w-0">
         <div class="tp-title">${esc(stop.name)}</div>
         <div class="tp-sub text-truncate">${esc(subtitle)}</div>
@@ -396,7 +405,7 @@ function renderStopPanel(resetScroll = false) {
       <button class="btn-close tp-close" type="button" aria-label="Close stop panel"></button>
     </div>
     <div class="sp-lines">${badges}</div>
-    <div class="tp-section-title">Next arrivals</div>
+    <div class="tp-section-title"><i class="mdi mdi-clock-outline" aria-hidden="true"></i>Next arrivals</div>
     ${empty ? `<p class="tp-empty">${esc(empty)}</p>` : `<ol class="sp-arrivals">${arrivals.map((a) => arrivalRow(a, now)).join("")}</ol>`}
     ${sourceNote ? `<div class="tp-source">${esc(sourceNote)}</div>` : ""}`;
 

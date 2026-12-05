@@ -1,7 +1,7 @@
 # Metro Map for LA
 
-A live map of LA Metro trains and buses, Foothill Transit and OC Bus (OCTA) buses,
-their stops, and Metro Bike Share stations.
+A live map of LA Metro trains and buses, buses from a dozen other Southern
+California agencies, their stops and schedules, and Metro Bike Share stations.
 
 - **Rail and bus** positions stream from LA Metro's realtime WebSockets
   (`wss://api.metro.net/ws/LACMTA_Rail/…` and `wss://api.metro.net/ws/LACMTA/…`,
@@ -21,27 +21,42 @@ their stops, and Metro Bike Share stations.
   Stop names and locations come from `data/stops.json`, built from Metro's static
   GTFS ([bus](https://gitlab.com/LACMTA/gtfs_bus), [rail](https://gitlab.com/LACMTA/gtfs_rail)).
   Re-run `python3 scripts/build_stops.py` when Metro publishes a new schedule.
-- **Foothill Transit and OC Bus** come from each agency's official GTFS-realtime
-  feeds (vehicle positions and trip updates, no key needed:
-  [Foothill](https://www.foothilltransit.org/developer-resources),
-  [OCTA](https://www.octa.net/News-and-Resources/Open-Data/Overview/)). The
-  feeds are protobuf and can't be read from another site in the browser, so the
-  Express server (`gtfsrt.js`) downloads and decodes them, caches them for 10
-  seconds and serves them as JSON at `/api/gtfsrt/{foothill|octa}/{vehicles|trips}`
-  (`?routes=…` to keep only some routes). Positions are polled every 15 seconds;
-  trip updates only while one of the agency's buses or stops is open. Each agency
-  has its own layer toggle, and its stops show with the Stops layer while its
-  buses are on. Their stops, route names and colours come from `data/foothill.json`
-  and `data/octa.json`, built from their static GTFS with
-  `python3 scripts/build_stops.py foothill octa`.
-- **Adding another agency**: add its feed URLs to `AGENCIES` in `gtfsrt.js`, how
-  it looks to `GTFS_RT_AGENCIES` in `js/config.js` (same id), and its static GTFS
-  URL to `AGENCIES` in `scripts/build_stops.py`, then build its stop file.
+- **Other agencies**: Foothill Transit, OC Bus (OCTA), Pasadena Transit, LADOT
+  (DASH and Commuter Express), Big Blue Bus, Long Beach Transit, Santa Clarita
+  Transit, Antelope Valley Transit, BurbankBus, Montebello Bus Lines, Norwalk
+  Transit, Commerce and Beach Cities Transit come from each agency's official
+  GTFS-realtime feeds (vehicle positions and trip updates; none needs a key; URLs
+  from the agencies and [Cal-ITP](https://dot.ca.gov/cal-itp)). The feeds are
+  protobuf and can't be read from another site in the browser, so the Express
+  server (`gtfsrt.js`) downloads and decodes them, caches them for 10 seconds and
+  serves them as JSON at `/api/gtfsrt/{agency}/{vehicles|trips}` (`?routes=…` to
+  keep only some routes; trip updates that leave out the route or bus get it from
+  the vehicle positions). Positions are polled every 15 seconds; trip updates only
+  while one of the agency's buses or stops is open. They're grouped under "Other
+  agencies", each with its own toggle, and their stops show with the Stops layer
+  while their buses are on. Torrance Transit and Culver CityBus aren't included:
+  their feeds need a key.
+- **Schedules** for those agencies come from their static GTFS, which the server
+  downloads and indexes on first use (`gtfs-static.js`: the agency's own download,
+  else the [Mobility Database](https://mobilitydatabase.org/) copy), so nothing has
+  to be built or committed:
+  `/api/static/{agency}/stops` (stops, route names and colours),
+  `/api/static/{agency}/trips/{trip}` (a trip's timetable) and
+  `/api/static/{agency}/stops/{stop}/departures` (scheduled departures, next 90
+  minutes). The trip panel shows each stop's scheduled time beside the
+  prediction, works out the delay when the feed only predicts times, carries on
+  past the stops the feed predicts using the current delay, and shows the
+  timetable when there's no prediction at all. Stop boards add scheduled
+  departures that have no prediction yet. (LA Metro bus's timetable is too big to
+  load this way; Swiftly covers its predictions.)
+- **Adding another agency**: add its feed and static GTFS URLs to `AGENCIES` in
+  `gtfsrt.js`, and its name and colour to `GTFS_RT_AGENCIES` in `js/config.js`
+  under the same id.
 - **Metro Bike Share** stations and live bike / dock counts come from the public
   [GBFS feed](https://bikeshare.metro.net/about/data), refreshed every minute.
 - Each layer can be switched on or off from the panel; the choice is remembered.
 
-Built with [Leaflet](https://leafletjs.com/) on [OpenStreetMap](https://www.openstreetmap.org/) tiles (no API key) and [Bootstrap 5](https://getbootstrap.com/),
+Built with [Leaflet](https://leafletjs.com/) and [Material Design Icons](https://pictogrammers.com/library/mdi/) on [OpenStreetMap](https://www.openstreetmap.org/) tiles (no API key) and [Bootstrap 5](https://getbootstrap.com/),
 no build step. A small [Express](https://expressjs.com/) server (`main.js`, laid
 out like metro.go's) serves the site and the API.
 
@@ -50,8 +65,7 @@ out like metro.go's) serves the site and the API.
 ```sh
 npm install
 npm start        # http://localhost:8088 (PORT to change it)
-npm test         # API tests, offline (feeds are stubbed)
-python3 -m unittest discover -s test   # stop file builder
+npm test         # API tests, offline (feeds and timetables are stubbed)
 ```
 
 On Vercel, `vercel.json` serves the static files directly and sends `/api/*` to
@@ -63,11 +77,13 @@ On Vercel, `vercel.json` serves the static files directly and sends `/api/*` to
 | --- | --- |
 | `index.html` | Page markup and the layer panel |
 | `main.css` | Map, marker and panel styles on top of Bootstrap |
-| `main.js` | Express server: the site, `/api/gtfsrt`, `/api/swiftly` |
-| `gtfsrt.js` | GTFS-realtime feeds per agency: download, decode, cache |
+| `main.js` | Express server: the site, `/api/gtfsrt`, `/api/static`, `/api/swiftly` |
+| `gtfsrt.js` | Agencies, and their GTFS-realtime feeds: download, decode, cache |
+| `gtfs-static.js` | Agencies' static GTFS: stops, trip timetables, scheduled departures |
 | `swiftly.js` | Swiftly proxy, used only if CORS blocks direct calls |
 | `js/config.js` | Feed URLs, agencies, line colours and timings |
 | `js/agencies.js` | Modes (Metro rail, Metro bus, each agency), routes, GTFS-realtime polling |
+| `js/schedule.js` | Scheduled times in trip panels and stop boards |
 | `js/util.js` | Escaping and formatting helpers |
 | `js/feeds.js` | Self-reconnecting WebSocket feed |
 | `js/stops.js` | Stops layer, stop arrivals board, the selected trip's stops on the map |
@@ -76,6 +92,5 @@ On Vercel, `vercel.json` serves the static files directly and sends `/api/*` to
 | `js/bikeshare.js` | Metro Bike Share stations and popups |
 | `js/app.js` | Map setup, layer toggles, start-up |
 | `data/stops.json` | Metro stop names, locations, lines and headsigns (generated) |
-| `data/foothill.json`, `data/octa.json` | Same for Foothill Transit and OC Bus (generated) |
-| `scripts/build_stops.py` | Rebuilds the stop files from each agency's GTFS |
-| `test/` | API tests (`node --test`) and the stop builder's test |
+| `scripts/build_stops.py` | Rebuilds `data/stops.json` from Metro's GTFS |
+| `test/` | API tests (`node --test`) |

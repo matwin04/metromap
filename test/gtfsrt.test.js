@@ -5,6 +5,7 @@ import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import GtfsRealtimeBindings from "gtfs-realtime-bindings";
+import { strToU8, zipSync } from "fflate";
 
 const { FeedMessage } = GtfsRealtimeBindings.transit_realtime;
 const now = Math.floor(Date.now() / 1000);
@@ -51,9 +52,41 @@ const feeds = {
         vehicle: { id: "1206" },
         stopTimeUpdate: [{ stopSequence: 4, stopId: "1234", arrival: { delay: -90, time: now + 300 } }]
       }
+    },
+    {
+      // no route and no vehicle, as some feeds send them
+      id: "tu2",
+      tripUpdate: {
+        trip: { tripId: "13044241" },
+        stopTimeUpdate: [{ stopSequence: 2, stopId: "5002", arrival: { time: now + 120 } }]
+      }
     }
   ])
 };
+
+// A small OCTA timetable: route 43, one trip every day (another that never runs), stops with ALL CAPS names,
+// a stop_code alias and a twin stop.
+const serviceSeconds = (t) => {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hourCycle: "h23", hour: "2-digit", minute: "2-digit" })
+      .formatToParts(new Date(t * 1000))
+      .map((x) => [x.type, x.value])
+  );
+  return Number(p.hour) * 3600 + Number(p.minute) * 60;
+};
+const hms = (s) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:00`;
+const start = Math.min(serviceSeconds(now) + 600, 23 * 3600); // ten minutes from now
+const octaZip = zipSync({
+  "routes.txt": strToU8("route_id,route_short_name,route_long_name,route_color,route_text_color\n43,43,FULLERTON - COSTA MESA,E31837,FFFFFF\n"),
+  "trips.txt": strToU8("route_id,service_id,trip_id,trip_headsign,direction_id\n43,ALL,13044241,COSTA MESA VIA HARBOR,0\n43,NEVER,13044242,COSTA MESA VIA HARBOR,0\n"),
+  "stops.txt": strToU8(
+    "stop_id,stop_code,stop_name,stop_lat,stop_lon,location_type\n5001,5001,HARBOR-COMMONWEALTH,33.87,-117.92,0\n5002,9002,HARBOR-ORANGETHORPE,33.86,-117.92,0\n5002b,9002,HARBOR-ORANGETHORPE,33.86001,-117.92001,0\n5003,5003,HARBOR-LINCOLN,33.83,-117.92,0\n"
+  ),
+  "stop_times.txt": strToU8(
+    `trip_id,arrival_time,departure_time,stop_id,stop_sequence\n13044241,${hms(start)},${hms(start)},5001,1\n13044241,,,5002,2\n13044241,${hms(start + 600)},${hms(start + 600)},5003,3\n13044242,08:00:00,08:00:00,5002b,1\n13044242,08:10:00,08:10:00,5003,2\n`
+  ),
+  "calendar.txt": strToU8("service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20200101,20991231\n")
+});
 
 const realFetch = globalThis.fetch;
 const requests = [];
@@ -62,6 +95,7 @@ globalThis.fetch = async (input, init) => {
   const url = String(input);
   if (url.startsWith("http://127.0.0.1")) return realFetch(input, init);
   requests.push(url);
+  if (url.includes("octa.net/current/google_transit.zip")) return new Response(octaZip, { status: 200 });
   if (failNext) {
     failNext = false;
     return new Response("busy", { status: 503 });
@@ -73,6 +107,7 @@ globalThis.fetch = async (input, init) => {
 
 const { default: app } = await import("../main.js");
 const { clearCache } = await import("../gtfsrt.js");
+const { clearStaticCache } = await import("../gtfs-static.js");
 
 let server;
 let base;
@@ -85,6 +120,7 @@ before(async () => {
 after(() => server.close());
 beforeEach(() => {
   clearCache();
+  clearStaticCache();
   requests.length = 0;
 });
 
@@ -94,10 +130,8 @@ test("lists the agencies", async () => {
   const res = await get("/api/gtfsrt");
   assert.equal(res.status, 200);
   const list = await res.json();
-  assert.deepEqual(
-    list.map((a) => a.id),
-    ["foothill", "octa"]
-  );
+  const ids = list.map((a) => a.id);
+  for (const id of ["foothill", "octa", "pasadena", "ladot", "bigbluebus", "longbeach"]) assert.ok(ids.includes(id), id);
   assert.deepEqual(list[0].feeds, ["vehicles", "trips", "alerts"]);
 });
 
@@ -128,6 +162,53 @@ test("decodes OCTA, negative delays included", async () => {
   assert.equal(tu.stopTimeUpdate[0].arrival.time, now + 300);
 });
 
+test("fills in the route and bus a trip update leaves out", async () => {
+  const trips = await (await get("/api/gtfsrt/octa/trips?routes=43")).json();
+  assert.equal(trips.entity.length, 1);
+  const tu = trips.entity[0].tripUpdate;
+  assert.equal(tu.trip.routeId, "43");
+  assert.equal(tu.vehicle.id, "1208");
+});
+
+test("serves an agency's stops from its static GTFS", async () => {
+  const body = await (await get("/api/static/octa/stops")).json();
+  assert.deepEqual(body.routes["43"], { short: "43", desc: "Fullerton - Costa Mesa", color: "#E31837", text: "#FFFFFF", to: { 0: "Costa Mesa via Harbor" } });
+  assert.deepEqual(
+    body.stops.map((s) => s[0]),
+    ["5001", "5002", "5003"]
+  ); // twin folded
+  assert.equal(body.stops[0][1], "Harbor-Commonwealth");
+  assert.deepEqual(body.stops[0][4], ["43"]);
+  assert.equal(body.aliases["5002b"], "5002");
+  assert.equal(body.aliases["9002"], "5002");
+});
+
+test("serves a trip's timetable, untimed stops interpolated", async () => {
+  const trip = await (await get("/api/static/octa/trips/13044241")).json();
+  assert.equal(trip.routeId, "43");
+  assert.equal(trip.headsign, "Costa Mesa via Harbor");
+  assert.equal(trip.stops.length, 3);
+  const [a, b, c] = trip.stops.map((s) => s.time);
+  assert.equal(c - a, 600);
+  assert.equal(b - a, 300);
+  assert.ok(Math.abs(a - (now + 600)) < 120 || start === 23 * 3600, "first stop about ten minutes from now");
+  assert.equal((await get("/api/static/octa/trips/nope")).status, 404);
+});
+
+test("serves scheduled departures from a stop, by its id or an alias", async () => {
+  if (start === 23 * 3600) return; // too close to midnight for this fixture
+  const byId = await (await get("/api/static/octa/stops/5001/departures")).json();
+  assert.equal(byId.departures.length, 1);
+  assert.equal(byId.departures[0].tripId, "13044241");
+  assert.equal(byId.departures[0].headsign, "Costa Mesa via Harbor");
+  const byCode = await (await get("/api/static/octa/stops/9002/departures")).json();
+  assert.equal(byCode.stopId, "5002");
+  assert.equal(byCode.departures.length, 1);
+  const last = await (await get("/api/static/octa/stops/5003/departures")).json();
+  assert.equal(last.departures.length, 0); // the trip ends there
+  assert.equal((await get("/api/static/nope/stops")).status, 404);
+});
+
 test("filters a feed to some routes", async () => {
   const one = await (await get("/api/gtfsrt/octa/vehicles?routes=43")).json();
   assert.deepEqual(
@@ -142,6 +223,9 @@ test("caches each feed for a few seconds", async () => {
   await get("/api/gtfsrt/octa/vehicles");
   await get("/api/gtfsrt/octa/vehicles?routes=43");
   assert.equal(requests.length, 1);
+  await get("/api/static/octa/stops");
+  await get("/api/static/octa/trips/13044241");
+  assert.equal(requests.length, 2);
 });
 
 test("unknown agencies and feeds are 404s, upstream failures 502s", async () => {

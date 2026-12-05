@@ -231,7 +231,7 @@ function findVehicleByTrip(mode, tripId) {
 // Rows for the open stop board: Swiftly when it answered, else Metro's WebSocket trip
 // updates. GTFS-realtime agencies use their own trip updates.
 function stopBoardRows(stop, now) {
-  if (isRtMode(stop.mode)) return { source: rtTripsLoaded[stop.mode] ? "feed" : "loading", rows: stopArrivals(stop, now) };
+  if (isRtMode(stop.mode)) return rtStopBoard(stop, now);
   const board = swBoards[`${stop.mode}:${stop.id}`];
   if (board?.rows && !board.error) {
     return {
@@ -314,11 +314,7 @@ async function fetchTripPrediction(key) {
 // else Metro's WebSocket trip update.
 function tripPrediction(vehicle) {
   const tripId = vehicle.data.vehicle?.trip?.tripId;
-  if (isRtMode(vehicle.mode)) {
-    const tu = tripUpdates[vehicle.key];
-    if (tu?.stops.length && (!tripId || String(tu.tripId) === String(tripId))) return { source: "feed", tu, stops: tu.stops, all: null };
-    return { source: rtTripsLoaded[vehicle.mode] ? "none" : "loading", stops: [] };
-  }
+  if (isRtMode(vehicle.mode)) return rtTripPrediction(vehicle);
   const sw = swTrips[vehicle.key];
   const swOk = sw && !sw.error && (!tripId || sw.tripId === String(tripId));
   const tu = tripUpdates[vehicle.key];
@@ -335,7 +331,16 @@ function tripPrediction(vehicle) {
 
 function refreshPredictions() {
   const mode = selectedKey ? vehicles[selectedKey]?.mode : selectedStop?.mode;
-  if (isRtMode(mode)) return refreshRtTrips(mode); // no Swiftly for these: the agency's own trip updates
+  if (isRtMode(mode)) {
+    // no Swiftly for these: the agency's own trip updates, plus its timetable
+    refreshRtTrips(mode);
+    if (selectedKey) loadTripSchedule(mode, vehicles[selectedKey]?.data.vehicle?.trip?.tripId);
+    else {
+      const stop = findStop(mode, selectedStop.id);
+      if (stop) loadStopSchedule(stop);
+    }
+    return;
+  }
   if (selectedKey) fetchTripPrediction(selectedKey);
   else if (selectedStop) {
     const stop = findStop(selectedStop.mode, selectedStop.id);

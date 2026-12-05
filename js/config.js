@@ -46,28 +46,37 @@ const FEEDS = {
 
 // Other bus agencies, from their GTFS-realtime feeds. The Express server (gtfsrt.js)
 // downloads and decodes the protobuf and serves it as JSON at
-// /api/gtfsrt/{agency}/{vehicles|trips}. Stops, route names and colours come from
-// data/{agency}.json, built by scripts/build_stops.py from the agency's static GTFS.
-// Each agency gets its own map layer and toggle; the key is used everywhere as its "mode".
+// /api/gtfsrt/{agency}/{vehicles|trips}. Stops, route names and colours, and
+// scheduled times come from the agency's static GTFS via /api/static/{agency}/…
+// (gtfs-static.js). Each agency gets its own map layer and toggle; the key is used
+// everywhere as its "mode", and must match AGENCIES in gtfsrt.js.
+// color: used where the GTFS has no route colour. icon: Material Design Icons name.
 const GTFS_RT_AGENCIES = {
   foothill: {
     name: "Foothill Transit",
     routeWord: "Line",
-    color: "#00843D", // used when the GTFS has no route colour
-    stops: "data/foothill.json",
-    // Until the stop file has loaded: realtime route ids are "20280" for Line 280
+    color: "#00843D",
+    // Until its stops have loaded: realtime route ids are "20280" for Line 280
     // (operating contract digit + zero-padded line number).
     shortName: (routeId) => routeId.replace(/^[12]0*(?=\d)/, "")
   },
-  octa: {
-    name: "OC Bus",
-    routeWord: "Route",
-    color: "#0075BF",
-    stops: "data/octa.json"
-  }
+  octa: { name: "OC Bus", routeWord: "Route", color: "#0075BF" },
+  pasadena: { name: "Pasadena Transit", routeWord: "Route", color: "#C5003E" },
+  ladot: { name: "LADOT DASH & Commuter Express", short: "LADOT", routeWord: "Line", color: "#00A1DE" },
+  bigbluebus: { name: "Big Blue Bus", routeWord: "Line", color: "#0067B1" },
+  longbeach: { name: "Long Beach Transit", routeWord: "Route", color: "#00A3E0" },
+  santaclarita: { name: "Santa Clarita Transit", routeWord: "Route", color: "#00843D" },
+  avta: { name: "Antelope Valley Transit", short: "AVTA", routeWord: "Route", color: "#E31837" },
+  burbank: { name: "BurbankBus", routeWord: "Route", color: "#4B8B3B" },
+  montebello: { name: "Montebello Bus Lines", routeWord: "Line", color: "#00529B" },
+  norwalk: { name: "Norwalk Transit", routeWord: "Route", color: "#1B4F9C" },
+  commerce: { name: "Commerce Bus", routeWord: "Route", color: "#6D2077" },
+  beachcities: { name: "Beach Cities Transit", routeWord: "Line", color: "#0093B2" }
 };
 const GTFS_RT_API = "/api/gtfsrt";
+const STATIC_API = "/api/static";
 const GTFS_RT_REFRESH_MS = 15000; // vehicle positions; trip updates refresh with predictions, only while a panel is open
+const SCHEDULE_MINUTES = 90; // scheduled departures shown on a stop board
 
 // Metro Bike Share GBFS feed (https://bikeshare.metro.net/about/data)
 const GBFS_BASE = "https://gbfs.bcycle.com/bcycle_lametro/";
@@ -88,7 +97,7 @@ const SWIFTLY_BASE = "https://api.goswift.ly";
 const SWIFTLY_API_KEY = "a083dc68622b251fd4fa2a63e055c3c9";
 const SWIFTLY_AGENCIES = { rail: "lametro-rail", bus: "lametro" };
 const SWIFTLY_PROXY = "/api/swiftly"; // Vercel function, used only if the browser can't reach Swiftly (CORS)
-const SWIFTLY_REFRESH_MS = 30000; // only while a stop or vehicle panel is open
+const SWIFTLY_REFRESH_MS = 30000; // predictions (Swiftly, or an agency's trip updates), only while a stop or vehicle panel is open
 const SWIFTLY_TRIP_STOPS = 8; // upcoming stops to ask predictions for on the selected trip
 const SWIFTLY_MAX_STOP_QUERIES = 6; // Swiftly stops queried for one map stop
 
@@ -101,5 +110,6 @@ const MAX_ARRIVALS = 15;
 const LABEL_ZOOM = 12; // bus route numbers at or above this zoom (dots below)
 const DETAIL_ZOOM = 14; // larger train markers + bike counts at or above this zoom
 const LAYERS_STORAGE_KEY = "metromap.layers";
+const AGENCIES_OPEN_KEY = "metromap.agenciesOpen";
 
 const MPS_TO_MPH = 2.23694;

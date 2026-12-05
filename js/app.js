@@ -81,23 +81,36 @@ function markLive() {
 // LEGEND
 // =========================
 
-// One toggle row per GTFS-realtime agency, after Metro's bus row.
+// The other agencies, in a collapsible group after Metro's bus row: one compact
+// toggle each, with its bus count.
 function renderAgencyRows() {
   const rows = RT_MODES.map((mode) => {
     const a = GTFS_RT_AGENCIES[mode];
     return `
-      <li class="list-group-item" data-layer-row="${esc(mode)}">
-        <div class="form-check form-switch m-0">
+      <li class="agency-row" data-layer-row="${esc(mode)}">
+        <div class="form-check form-switch m-0 min-w-0">
           <input class="form-check-input" type="checkbox" role="switch" id="layer-${esc(mode)}" data-layer-toggle="${esc(mode)}" checked />
-          <label class="form-check-label" for="layer-${esc(mode)}">${esc(a.name)}</label>
+          <label class="form-check-label text-truncate" for="layer-${esc(mode)}" title="${esc(a.name)}">
+            <i class="mdi mdi-bus layer-icon" style="color:${esc(a.color)}" aria-hidden="true"></i>${esc(a.short || a.name)}
+          </label>
         </div>
         <span class="layer-count" data-layer-count="${esc(mode)}">Loading…</span>
-        <ul class="legend" aria-label="${esc(a.name)}">
-          <li><span class="legend-dot" style="--route:${esc(a.color)}"></span>Buses in route colours</li>
-        </ul>
       </li>`;
   });
-  document.querySelector('[data-layer-row="bus"]').insertAdjacentHTML("afterend", rows.join(""));
+  const open = localStorage.getItem(AGENCIES_OPEN_KEY) !== "false";
+  document.querySelector('[data-layer-row="bus"]').insertAdjacentHTML(
+    "afterend",
+    `<li class="list-group-item agency-group">
+      <details${open ? " open" : ""}>
+        <summary>
+          <span><i class="mdi mdi-bus-multiple layer-icon" aria-hidden="true"></i>Other agencies</span>
+          <i class="mdi mdi-chevron-down agency-chevron" aria-hidden="true"></i>
+        </summary>
+        <ul class="agency-list">${rows.join("")}</ul>
+      </details>
+    </li>`
+  );
+  document.querySelector(".agency-group details").addEventListener("toggle", (e) => localStorage.setItem(AGENCIES_OPEN_KEY, e.target.open));
 }
 
 function renderLegend() {
