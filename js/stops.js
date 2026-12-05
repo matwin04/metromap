@@ -1,17 +1,25 @@
 // =========================
 // STOPS
-// Rail stations and bus stops from data/stops.json (built from Metro's static GTFS
-// by scripts/build_stops.py). Used for stop names in the side panel, the Stops map
+// Metro rail stations and bus stops from data/stops.json, and each GTFS-realtime
+// agency's stops from data/{agency}.json (all built from static GTFS by
+// scripts/build_stops.py). Used for stop names in the side panel, the Stops map
 // layer, and stop arrival boards.
 // =========================
 
 const stopIndex = {
-  loaded: false,
+  loaded: false, // Metro's file
+  agencyLoaded: {}, // mode -> true once data/{agency}.json is in
   rail: {}, // station_id -> stop
   platforms: {}, // realtime platform stop_id -> station_id
   bus: {}, // stop_id -> stop
-  routes: { rail: {}, bus: {} } // route code -> { desc, to: { direction_id: headsign } }
+  aliases: {}, // mode -> { other stop id -> stop_id } for GTFS-realtime agencies
+  routes: { rail: {}, bus: {} } // mode -> route code -> { desc, to: { direction_id: headsign }, short?, color?, text? }
 };
+for (const mode of RT_MODES) {
+  stopIndex[mode] = {};
+  stopIndex.aliases[mode] = {};
+  stopIndex.routes[mode] = {};
+}
 
 // One canvas for every stop dot: thousands of DOM markers would be slow.
 const stopRenderer = L.canvas({ padding: 0.25 });
@@ -24,29 +32,49 @@ let stopsRequest = null;
 // DATA
 // =========================
 
+const toStop = (mode) => ([id, name, lat, lon, routes]) => ({ mode, id: String(id), name, lat, lon, routes: routes.map(String), marker: null });
+
+async function fetchJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  return res.json();
+}
+
+function stopsLoaded() {
+  if (stopsOn) renderStops();
+  updateStopCount();
+  refreshPanel(); // swap stop ids for names in whatever is open
+}
+
+// Metro's stops, then each agency's file on its own, so one missing file doesn't
+// hold up the rest.
 function loadStops() {
-  stopsRequest ??= fetch(STOPS_URL)
-    .then((res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
-    })
-    .then((data) => {
-      const toStop = (mode) => ([id, name, lat, lon, routes]) => ({ mode, id: String(id), name, lat, lon, routes, marker: null });
+  stopsRequest ??= Promise.allSettled([
+    fetchJson(STOPS_URL).then((data) => {
       for (const s of data.rail.stations.map(toStop("rail"))) stopIndex.rail[s.id] = s;
       for (const s of data.bus.stops.map(toStop("bus"))) stopIndex.bus[s.id] = s;
       stopIndex.platforms = data.rail.platforms;
-      stopIndex.routes = data.routes;
+      Object.assign(stopIndex.routes, data.routes);
       stopIndex.loaded = true;
-
-      if (stopsOn) renderStops();
-      updateStopCount();
-      refreshPanel(); // swap stop ids for names in whatever is open
-    })
-    .catch((err) => {
-      console.error("Stop list failed to load:", err);
-      stopsRequest = null;
+      stopsLoaded();
+    }),
+    ...RT_MODES.map((mode) =>
+      fetchJson(GTFS_RT_AGENCIES[mode].stops).then((data) => {
+        for (const s of data.stops.map(toStop(mode))) stopIndex[mode][s.id] = s;
+        stopIndex.aliases[mode] = data.aliases || {};
+        stopIndex.routes[mode] = data.routes || {};
+        stopIndex.agencyLoaded[mode] = true;
+        restyleRoutes(mode);
+        stopsLoaded();
+      })
+    )
+  ]).then((results) => {
+    results.filter((r) => r.status === "rejected").forEach((r) => console.error("Stop list failed to load:", r.reason));
+    if (!stopIndex.loaded) {
+      stopsRequest = null; // try again next time
       setLayerCount("stops", "Unavailable");
-    });
+    }
+  });
   return stopsRequest;
 }
 
@@ -55,6 +83,7 @@ function loadStops() {
 function findStop(mode, stopId) {
   const id = String(stopId ?? "");
   if (mode === "rail") return stopIndex.rail[stopIndex.platforms[id] || id] || null;
+  if (isRtMode(mode)) return stopIndex[mode][id] || stopIndex[mode][stopIndex.aliases[mode][id]] || null;
   return stopIndex.bus[id] || null;
 }
 
@@ -74,7 +103,9 @@ function routeHeadsign(mode, code, directionId) {
 // Does a realtime stop id belong to this map stop?
 function stopMatches(stop, stopId) {
   const id = String(stopId);
-  return stop.mode === "rail" ? (stopIndex.platforms[id] || id) === stop.id : id === stop.id;
+  if (stop.mode === "rail") return (stopIndex.platforms[id] || id) === stop.id;
+  if (isRtMode(stop.mode)) return id === stop.id || stopIndex.aliases[stop.mode][id] === stop.id;
+  return id === stop.id;
 }
 
 // =========================
@@ -91,7 +122,7 @@ function startStops() {
 function stopStops() {
   stopsOn = false;
   layers.stops.clearLayers();
-  for (const mode of ["rail", "bus"]) for (const id in stopIndex[mode]) stopIndex[mode][id].marker = null;
+  for (const mode of MODES) for (const id in stopIndex[mode]) stopIndex[mode][id].marker = null;
 }
 
 function stopStyle(stop) {
@@ -108,7 +139,7 @@ function stopStyle(stop) {
   }
   return {
     radius: (zoom >= 17 ? 5 : 4) + (selected ? 2 : 0),
-    color: selected ? "#111827" : "#6b7280",
+    color: selected ? "#111827" : GTFS_RT_AGENCIES[stop.mode]?.color || "#6b7280",
     weight: selected ? 2.5 : 1.5,
     fillColor: selected ? "#facc15" : "#ffffff",
     fillOpacity: 0.95
@@ -130,21 +161,25 @@ function stopMarker(stop) {
 
 function routeList(stop) {
   if (stop.mode === "rail") return stop.routes.map((c) => RAIL_ROUTES[c]?.name || c).join(" · ");
-  return `Lines ${stop.routes.join(", ")}`;
+  const agency = GTFS_RT_AGENCIES[stop.mode];
+  const names = stop.routes.map((c) => (agency ? routeFor(stop.mode, c)?.name.replace(`${agency.routeWord} `, "") : c));
+  return agency ? `${agency.name} ${agency.routeWord.toLowerCase()}s ${names.join(", ")}` : `Lines ${names.join(", ")}`;
 }
 
 // Rail stations are always drawn. Bus stops only once zoomed in, and only near the
 // viewport, so there are a few hundred dots on the map rather than twelve thousand.
+// Other agencies' stops show only while that agency's buses are on.
 function renderStops() {
-  if (!stopsOn || !stopIndex.loaded) return;
+  if (!stopsOn) return;
   const zoom = map.getZoom();
   const bounds = map.getBounds().pad(0.2);
   const showBus = zoom >= STOP_ZOOM;
 
-  for (const mode of ["rail", "bus"]) {
+  for (const mode of MODES) {
+    const modeOn = !isRtMode(mode) || map.hasLayer(layers[mode]);
     for (const id in stopIndex[mode]) {
       const stop = stopIndex[mode][id];
-      const show = mode === "rail" || (showBus && bounds.contains([stop.lat, stop.lon]));
+      const show = modeOn && (mode === "rail" || (showBus && bounds.contains([stop.lat, stop.lon])));
       if (show && !stop.marker) {
         stop.marker = stopMarker(stop).addTo(layers.stops);
       } else if (!show && stop.marker) {
@@ -162,7 +197,7 @@ function updateStopCount() {
   if (!stopsOn) return;
   if (!stopIndex.loaded) return setLayerCount("stops", "Loading…");
   const stations = Object.keys(stopIndex.rail).length;
-  const bus = Object.keys(stopIndex.bus).length;
+  const bus = BUS_MODES.reduce((n, mode) => n + Object.keys(stopIndex[mode]).length, 0);
   setLayerCount("stops", `${formatCount(stations)} stations · ${formatCount(bus)} stops`);
 }
 
@@ -257,7 +292,8 @@ function selectStop(mode, id) {
   restyleStop(previous);
   restyleStop(selectedStop);
 
-  // Bus trip updates are opened per route: listen to the routes that serve this stop.
+  // Metro bus trip updates are opened per route: listen to the routes that serve this
+  // stop. GTFS-realtime agencies' are fetched with the predictions.
   if (mode === "bus") openBusTripFeed(stop.routes.slice(0, MAX_STOP_ROUTES));
   else closeBusTripFeed();
 
@@ -282,10 +318,9 @@ function stopArrivals(stop, now) {
     if (tu.relationship === "CANCELED") continue;
     const s = tu.stops.find((x) => stopMatches(stop, x.stopId) && x.time >= now - 30);
     if (!s) continue;
-    const vehicleId = key.slice(stop.mode.length + 1);
-    const route = stop.mode === "rail" ? railRoute(tu.routeId) : busRoute(tu.routeId);
+    const route = routeFor(stop.mode, tu.routeId);
     if (!route) continue;
-    rows.push({ key, vehicleId, route, stop: s, headsign: tripHeadsign(stop.mode, tu, route) });
+    rows.push({ key, vehicleId: tu.vehicleId ?? key.slice(stop.mode.length + 1), route, stop: s, headsign: tripHeadsign(stop.mode, { ...tu, directionId: tu.directionId ?? vehicles[key]?.data.vehicle?.trip?.directionId }, route) });
   }
   return rows.sort((a, b) => a.stop.time - b.stop.time).slice(0, MAX_ARRIVALS);
 }
@@ -293,7 +328,7 @@ function stopArrivals(stop, now) {
 function arrivalRow(a, now) {
   const skipped = a.stop.relationship === "SKIPPED";
   const onMap = a.key && vehicles[a.key];
-  const vehicle = a.vehicleId ? ` · ${a.route.type === "Metro Rail" ? "Car" : "Bus"} ${esc(a.vehicleId)}` : "";
+  const vehicle = a.vehicleId ? ` · ${esc(onMap ? vehicleLabel(vehicles[a.key]) : `${a.route.type === "Metro Rail" ? "Car" : "Bus"} ${a.vehicleId}`)}` : "";
   const when = a.realtime === false ? " · Scheduled" : delayText(a.stop.delay);
   return `
     <li>
@@ -330,23 +365,33 @@ function renderStopPanel(resetScroll = false) {
       ? "Loading predictions…"
       : source === "swiftly"
         ? "No arrivals predicted right now."
-        : "No arrivals reported yet. Predictions appear as vehicles report in.";
-  const sourceNote = { swiftly: "Predictions from Swiftly", metro: "Swiftly unavailable · Metro live feed" }[source] || "";
+        : source === "feed"
+          ? "No arrivals predicted right now."
+          : "No arrivals reported yet. Predictions appear as vehicles report in.";
+  const agency = GTFS_RT_AGENCIES[stop.mode];
+  const sourceNote =
+    { swiftly: "Predictions from Swiftly", metro: "Swiftly unavailable · Metro live feed", feed: `Predictions from ${agency?.name}'s live feed` }[source] || "";
 
   const badges =
     stop.mode === "rail"
       ? stop.routes.map((c) => (RAIL_ROUTES[c] ? routeBadge(railRoute(c), "sp-line") : "")).join("")
-      : stop.routes.map((c) => `<span class="badge route-pill sp-line" style="--route:${esc(busRoute(c)?.color || "#6b7280")}">${esc(busRoute(c)?.badge || c)}</span>`).join("");
+      : stop.routes
+          .map((c) => {
+            const route = routeFor(stop.mode, c);
+            return route ? `<span class="badge route-pill sp-line" style="${routeStyle(route)}">${esc(route.badge)}</span>` : "";
+          })
+          .join("");
+  const subtitle = stop.mode === "rail" ? "Metro Rail station" : agency ? `${agency.name} stop ${stop.id}` : `Bus stop ${stop.id}`;
 
   const prevScroll = resetScroll ? 0 : panel.querySelector(".sp-arrivals")?.scrollTop || 0;
 
-  panel.style.setProperty("--route", stop.mode === "rail" ? "#1f2937" : "#6b7280");
+  panel.style.setProperty("--route", stop.mode === "rail" ? "#1f2937" : agency?.color || "#6b7280");
   panel.innerHTML = `
     <div class="tp-head">
-      <span class="sp-icon ${stop.mode}" aria-hidden="true">${stop.mode === "rail" ? "M" : "B"}</span>
+      <span class="sp-icon ${stop.mode === "rail" ? "rail" : "bus"}" aria-hidden="true"${agency ? ` style="background:${esc(agency.color)}"` : ""}>${stop.mode === "rail" ? "M" : "B"}</span>
       <div class="min-w-0">
         <div class="tp-title">${esc(stop.name)}</div>
-        <div class="tp-sub text-truncate">${stop.mode === "rail" ? "Metro Rail station" : `Bus stop ${esc(stop.id)}`}</div>
+        <div class="tp-sub text-truncate">${esc(subtitle)}</div>
       </div>
       <button class="btn-close tp-close" type="button" aria-label="Close stop panel"></button>
     </div>

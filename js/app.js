@@ -21,16 +21,15 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 
 // Stops sit under bike stations, which sit under buses, which sit under trains.
+// Each vehicle mode (Metro rail, Metro bus, every GTFS-realtime agency) has its own layer.
 const layers = {
   stops: L.layerGroup(),
   bike: L.layerGroup(),
-  bus: L.layerGroup(),
-  rail: L.layerGroup()
+  ...Object.fromEntries([...RT_MODES, "bus", "rail"].map((mode) => [mode, L.layerGroup()]))
 };
 
 const LAYERS = {
-  rail: { start: () => startVehicles("rail"), stop: () => stopVehicles("rail") },
-  bus: { start: () => startVehicles("bus"), stop: () => stopVehicles("bus") },
+  ...Object.fromEntries(MODES.map((mode) => [mode, { start: () => startVehicles(mode), stop: () => stopVehicles(mode) }])),
   bike: { start: startBikes, stop: stopBikes },
   stops: { start: startStops, stop: stopStops }
 };
@@ -39,11 +38,12 @@ const LAYERS = {
 // LAYER TOGGLES
 // =========================
 
+// Every layer is on unless it was switched off.
 function loadLayerPrefs() {
   try {
-    return { rail: true, bus: true, bike: true, stops: true, ...JSON.parse(localStorage.getItem(LAYERS_STORAGE_KEY)) };
+    return JSON.parse(localStorage.getItem(LAYERS_STORAGE_KEY)) || {};
   } catch {
-    return { rail: true, bus: true, bike: true, stops: true };
+    return {};
   }
 }
 
@@ -65,6 +65,7 @@ function setLayer(name, on) {
     LAYERS[name].stop();
     setLayerCount(name, "Hidden");
   }
+  if (isRtMode(name)) renderStops(); // an agency's stops follow its buses
 }
 
 function setLayerCount(name, text) {
@@ -79,6 +80,25 @@ function markLive() {
 // =========================
 // LEGEND
 // =========================
+
+// One toggle row per GTFS-realtime agency, after Metro's bus row.
+function renderAgencyRows() {
+  const rows = RT_MODES.map((mode) => {
+    const a = GTFS_RT_AGENCIES[mode];
+    return `
+      <li class="list-group-item" data-layer-row="${esc(mode)}">
+        <div class="form-check form-switch m-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="layer-${esc(mode)}" data-layer-toggle="${esc(mode)}" checked />
+          <label class="form-check-label" for="layer-${esc(mode)}">${esc(a.name)}</label>
+        </div>
+        <span class="layer-count" data-layer-count="${esc(mode)}">Loading…</span>
+        <ul class="legend" aria-label="${esc(a.name)}">
+          <li><span class="legend-dot" style="--route:${esc(a.color)}"></span>Buses in route colours</li>
+        </ul>
+      </li>`;
+  });
+  document.querySelector('[data-layer-row="bus"]').insertAdjacentHTML("afterend", rows.join(""));
+}
 
 function renderLegend() {
   document.getElementById("rail-legend").innerHTML = Object.values(RAIL_ROUTES)
@@ -112,6 +132,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closePanel();
 });
 
+renderAgencyRows();
 renderLegend();
 loadStops(); // stop names for the side panel, even with the Stops layer off
 syncZoomClass();

@@ -1,0 +1,240 @@
+{
+ "vehicles": [
+  {
+   "id": "1700-a2",
+   "vehicle": {
+    "trip": {
+     "tripId": "t4BF-b2753-sl7-v50-a2",
+     "scheduleRelationship": "SCHEDULED",
+     "routeId": "20280"
+    },
+    "position": {
+     "latitude": 34.00556182861328,
+     "longitude": -117.92973327636719,
+     "bearing": 24,
+     "speed": 9.387840270996094
+    },
+    "currentStopSequence": 289,
+    "currentStatus": "STOPPED_AT",
+    "timestamp": "1785525700",
+    "congestionLevel": "UNKNOWN_CONGESTION_LEVEL",
+    "stopId": "780-a2",
+    "vehicle": {
+     "id": "1700-a2",
+     "label": "1700"
+    },
+    "occupancyStatus": "EMPTY"
+   }
+  },
+  {
+   "id": "1701-a2",
+   "vehicle": {
+    "trip": {
+     "tripId": "t52D-b279F-sl7-v50-a2",
+     "scheduleRelationship": "SCHEDULED",
+     "routeId": "20280"
+    },
+    "position": {
+     "latitude": 34.13665771484375,
+     "longitude": -117.90609741210938,
+     "bearing": 0,
+     "speed": 0
+    },
+    "timestamp": "1785525688",
+    "congestionLevel": "UNKNOWN_CONGESTION_LEVEL",
+    "vehicle": {
+     "id": "1701-a2",
+     "label": "1701"
+    },
+    "occupancyStatus": "EMPTY"
+   }
+  },
+  {
+   "id": "1802-a2",
+   "vehicle": {
+    "trip": {
+     "tripId": "t483-b2754-sl7-v50-a2",
+     "scheduleRelationship": "SCHEDULED",
+     "routeId": "20280"
+    },
+    "position": {
+     "latitude": 34.06300354003906,
+     "longitude": -117.90776062011719,
+     "bearing": 0,
+     "speed": 0
+    },
+    "currentStopSequence": 1469,
+    "currentStatus": "INCOMING_AT",
+    "timestamp": "1785525667",
+    "congestionLevel": "UNKNOWN_CONGESTION_LEVEL",
+    "stopId": "746-a2",
+    "vehicle": {
+     "id": "1802-a2",
+     "label": "1802"
+    },
+    "occupancyStatus": "EMPTY"
+   }
+  }
+ ],
+ "trips": [
+  {
+   "id": "t4BF-b2753-sl7",
+   "tripUpdate": {
+    "trip": {
+     "tripId": "t4BF-b2753-sl7",
+     "startDate": "20260731",
+     "scheduleRelationship": "SCHEDULED",
+     "routeId": "20280"
+    },
+    "stopTimeUpdate": [
+     {
+      "stopSequence": 0,
+      "arrival": {
+       "delay": 4995,
+       "time": "1785524415"
+      },
+      "departure": {
+       "delay": 17,
+       "time": "1785525317"
+      },
+      "stopId": "2199",
+      "scheduleRelationship": "SCHEDULED"
+     },
+     {
+      "stopSequence": 221,
+      "arrival": {
+       "delay": 70,
+       "time": "1785525591"
+      },
+      "departure": {
+       "delay": 115,
+       "time": "1785525636"
+      },
+      "stopId": "759",
+      "scheduleRelationship": "SCHEDULED"
+     },
+     {
+      "stopSequence": 289,
+      "arrival": {
+       "delay": 81,
+       "time": "1785525670"
+      },
+      "departure": {
+       "delay": 81,
+       "time": "1785525670"
+      },
+      "stopId": "780",
+      "scheduleRelationship": "SCHEDULED"
+     }
+    ],
+    "timestamp": "1785525673"
+   }
+  },
+  {
+   "id": "t52D-b279F-sl7",
+   "tripUpdate": {
+    "trip": {
+     "tripId": "t52D-b279F-sl7",
+     "startDate": "20260731",
+     "scheduleRelationship": "SCHEDULED",
+     "routeId": "20280"
+    },
+    "stopTimeUpdate": [
+     {
+      "stopSequence": 0,
+      "arrival": {
+       "delay": 1708,
+       "time": "1785525568"
+      },
+      "departure": {
+       "delay": 0,
+       "time": "1785529500"
+      },
+      "stopId": "177",
+      "scheduleRelationship": "SCHEDULED"
+     },
+     {
+      "stopSequence": 192,
+      "arrival": {
+       "delay": 0,
+       "time": "1785529692"
+      },
+      "departure": {
+       "delay": 0,
+       "time": "1785529692"
+      },
+      "stopId": "2385",
+      "scheduleRelationship": "SCHEDULED"
+     },
+     {
+      "stopSequence": 275,
+      "arrival": {
+       "delay": 0,
+       "time": "1785529775"
+      },
+      "departure": {
+       "delay": 0,
+       "time": "1785529775"
+      },
+      "stopId": "2382",
+      "scheduleRelationship": "SCHEDULED"
+     }
+    ],
+    "timestamp": "1785525571"
+   }
+  },
+  {
+   "id": "t483-b2754-sl7",
+   "tripUpdate": {
+    "trip": {
+     "tripId": "t483-b2754-sl7",
+     "startDate": "20260731",
+     "scheduleRelationship": "SCHEDULED",
+     "routeId": "20280"
+    },
+    "stopTimeUpdate": [
+     {
+      "stopSequence": 600,
+      "arrival": {
+       "delay": 97,
+       "time": "1785524797"
+      },
+      "departure": {
+       "delay": 125,
+       "time": "1785524825"
+      },
+      "stopId": "761",
+      "scheduleRelationship": "SCHEDULED"
+     },
+     {
+      "stopSequence": 703,
+      "arrival": {
+       "delay": 58,
+       "time": "1785524861"
+      },
+      "departure": {
+       "delay": 132,
+       "time": "1785524935"
+      },
+      "stopId": "789",
+      "scheduleRelationship": "SCHEDULED"
+     },
+     {
+      "stopSequence": 755,
+      "arrival": {
+       "delay": 91,
+       "time": "1785524946"
+      },
+      "departure": {
+       "delay": 131,
+       "time": "1785524986"
+      },
+      "stopId": "793",
+      "scheduleRelationship": "SCHEDULED"
+     }
+    ],
+    "timestamp": "1785525639"
+   }
+  }
+ ]
+}

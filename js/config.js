@@ -44,6 +44,31 @@ const FEEDS = {
   }
 };
 
+// Other bus agencies, from their GTFS-realtime feeds. The Express server (gtfsrt.js)
+// downloads and decodes the protobuf and serves it as JSON at
+// /api/gtfsrt/{agency}/{vehicles|trips}. Stops, route names and colours come from
+// data/{agency}.json, built by scripts/build_stops.py from the agency's static GTFS.
+// Each agency gets its own map layer and toggle; the key is used everywhere as its "mode".
+const GTFS_RT_AGENCIES = {
+  foothill: {
+    name: "Foothill Transit",
+    routeWord: "Line",
+    color: "#00843D", // used when the GTFS has no route colour
+    stops: "data/foothill.json",
+    // Until the stop file has loaded: realtime route ids are "20280" for Line 280
+    // (operating contract digit + zero-padded line number).
+    shortName: (routeId) => routeId.replace(/^[12]0*(?=\d)/, "")
+  },
+  octa: {
+    name: "OC Bus",
+    routeWord: "Route",
+    color: "#0075BF",
+    stops: "data/octa.json"
+  }
+};
+const GTFS_RT_API = "/api/gtfsrt";
+const GTFS_RT_REFRESH_MS = 15000; // vehicle positions; trip updates refresh with predictions, only while a panel is open
+
 // Metro Bike Share GBFS feed (https://bikeshare.metro.net/about/data)
 const GBFS_BASE = "https://gbfs.bcycle.com/bcycle_lametro/";
 const BIKE_STATUS_REFRESH_MS = 60000; // live bike / dock counts

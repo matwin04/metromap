@@ -1,0 +1,22 @@
+{
+  "name": "metromap",
+  "version": "1.0.0",
+  "description": "Live map of LA Metro, Foothill Transit and OC Bus vehicles, stops and Metro Bike Share",
+  "main": "main.js",
+  "type": "module",
+  "scripts": {
+    "start": "node main.js",
+    "dev": "node --watch main.js",
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/matwin04/metromap.git"
+  },
+  "author": "matwin04",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.2.1",
+    "gtfs-realtime-bindings": "^1.1.1"
+  }
+}
