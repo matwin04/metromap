@@ -239,6 +239,7 @@ function selectStop(mode, id) {
   else closeBusTripFeed();
 
   renderStopPanel(true);
+  startPredictions();
 }
 
 function closeStopPanel({ keepPanel = false } = {}) {
@@ -246,6 +247,7 @@ function closeStopPanel({ keepPanel = false } = {}) {
   selectedStop = null;
   restyleStop(previous);
   closeBusTripFeed();
+  stopPredictions();
   if (!keepPanel) hidePanel();
 }
 
@@ -267,16 +269,18 @@ function stopArrivals(stop, now) {
 
 function arrivalRow(a, now) {
   const skipped = a.stop.relationship === "SKIPPED";
-  const live = vehicles[a.key] ? "" : " is-ghost";
+  const onMap = a.key && vehicles[a.key];
+  const vehicle = a.vehicleId ? ` · ${a.key.startsWith("rail:") ? "Car" : "Bus"} ${esc(a.vehicleId)}` : "";
+  const when = a.realtime === false ? " · Scheduled" : delayText(a.stop.delay);
   return `
     <li>
-      <button type="button" class="sp-arrival${live}" data-vehicle="${esc(a.key)}" ${vehicles[a.key] ? "" : "disabled"}>
+      <button type="button" class="sp-arrival" ${onMap ? `data-vehicle="${esc(a.key)}"` : "disabled"}>
         ${routeBadge(a.route, "sp-badge")}
         <span class="sp-arrival-main min-w-0">
           <span class="sp-arrival-to text-truncate">${esc(a.headsign ? `To ${a.headsign}` : a.route.name)}</span>
-          <small>${esc(a.route.name)} · ${a.key.startsWith("rail:") ? "Car" : "Bus"} ${esc(a.vehicleId)}${delayText(a.stop.delay)}</small>
+          <small>${esc(a.route.name)}${vehicle}${when}</small>
         </span>
-        <span class="tp-stop-time${skipped ? " is-skipped" : ""}">
+        <span class="tp-stop-time${skipped ? " is-skipped" : ""}${a.realtime === false ? " is-scheduled" : ""}">
           <strong>${skipped ? "Skipped" : formatMinutes(a.stop.time, now)}</strong>
           <small>${formatClock(a.stop.time)}</small>
         </span>
@@ -296,13 +300,15 @@ function renderStopPanel(resetScroll = false) {
   if (!stop) return closeStopPanel();
 
   const now = Date.now() / 1000;
-  const arrivals = stopArrivals(stop, now);
-  const feedOff = stop.mode === "rail" ? !feeds.rail.length : !busTripFeed;
-  const empty = feedOff
-    ? "Turn on the Rail layer to see arrivals."
-    : arrivals.length
-      ? ""
-      : "No arrivals reported yet. Predictions appear as vehicles report in.";
+  const { source, rows: arrivals } = stopBoardRows(stop, now);
+  const empty = arrivals.length
+    ? ""
+    : source === "loading"
+      ? "Loading predictions…"
+      : source === "transitland"
+        ? "No departures in the next 90 minutes."
+        : "No arrivals reported yet. Predictions appear as vehicles report in.";
+  const sourceNote = { transitland: "Predictions from Transitland", metro: "Transitland unavailable · Metro live feed" }[source] || "";
 
   const badges =
     stop.mode === "rail"
@@ -323,7 +329,8 @@ function renderStopPanel(resetScroll = false) {
     </div>
     <div class="sp-lines">${badges}</div>
     <div class="tp-section-title">Next arrivals</div>
-    ${empty ? `<p class="tp-empty">${esc(empty)}</p>` : `<ol class="sp-arrivals">${arrivals.map((a) => arrivalRow(a, now)).join("")}</ol>`}`;
+    ${empty ? `<p class="tp-empty">${esc(empty)}</p>` : `<ol class="sp-arrivals">${arrivals.map((a) => arrivalRow(a, now)).join("")}</ol>`}
+    ${sourceNote ? `<div class="tp-source">${esc(sourceNote)}</div>` : ""}`;
 
   panel.hidden = false;
   panel.querySelector(".tp-close").addEventListener("click", () => closeStopPanel());

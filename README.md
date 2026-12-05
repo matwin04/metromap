@@ -8,6 +8,12 @@ A live map of LA Metro: trains, buses and Metro Bike Share stations.
   Click a train or bus to see its current trip (where it's headed, when it
   started), its delay and its upcoming stops with predicted times; those stops
   are also marked on the map.
+- **Predictions** for stop arrival boards and the selected vehicle's trip come
+  from the [Transitland REST API](https://www.transit.land/documentation/rest-api/)
+  (feeds `f-9q5-metro~losangeles` and `f-9q5-metro~losangeles~rail`), polled
+  every 30 seconds only while a panel is open. If Transitland has nothing, the
+  panel falls back to Metro's own WebSocket trip updates. The API key is in
+  `js/config.js`.
 - **Stops**: rail stations are always shown, bus stops once you zoom in. Click
   one for an arrivals board built from the GTFS-realtime trip updates.
   Stop names and locations come from `data/stops.json`, built from Metro's static
@@ -38,6 +44,7 @@ python3 -m http.server 8000
 | `js/util.js` | Escaping and formatting helpers |
 | `js/feeds.js` | Self-reconnecting WebSocket feed |
 | `js/stops.js` | Stops layer, stop arrivals board, the selected trip's stops on the map |
+| `js/transitland.js` | Transitland predictions for stop boards and trips |
 | `js/vehicles.js` | Train and bus markers, trip updates, trip panel |
 | `js/bikeshare.js` | Metro Bike Share stations and popups |
 | `js/app.js` | Map setup, layer toggles, start-up |

@@ -308,6 +308,7 @@ function selectVehicle(key) {
   else closeBusTripFeed();
 
   renderTripPanel(true);
+  startPredictions();
 }
 
 function closeTripPanel({ keepPanel = false } = {}) {
@@ -319,6 +320,7 @@ function closeTripPanel({ keepPanel = false } = {}) {
   }
   closeBusTripFeed();
   clearTripStops();
+  stopPredictions();
   if (!keepPanel) hidePanel();
 }
 
@@ -340,6 +342,7 @@ function delayStatus(mode, trip, stops) {
 function stopRow(mode, s, i, now) {
   const skipped = s.relationship === "SKIPPED";
   const stop = findStop(mode, s.stopId);
+  const name = stop?.name || s.name;
   let delay = "";
   if (s.delay != null && Math.abs(s.delay) >= 60) {
     const m = Math.round(Math.abs(s.delay) / 60);
@@ -348,7 +351,7 @@ function stopRow(mode, s, i, now) {
   return `
     <li class="tp-stop${i === 0 ? " is-next" : ""}${skipped ? " is-skipped" : ""}${stop ? " is-link" : ""}" data-stop="${esc(s.stopId)}">
       <span class="tp-dot"></span>
-      <span class="tp-stop-name">${stop ? esc(stop.name) : `<span class="tp-stop-id">${esc(s.stopId)}</span>`}</span>
+      <span class="tp-stop-name">${name ? esc(name) : `<span class="tp-stop-id">${esc(s.stopId)}</span>`}</span>
       <span class="tp-stop-time">
         <strong>${skipped ? "Skipped" : formatMinutes(s.time, now)}</strong>
         <small>${formatClock(s.time)}</small>
@@ -370,28 +373,40 @@ function renderTripPanel(resetScroll = false) {
   const tripId = v.trip?.tripId;
   const tu = tripUpdates[selectedKey];
   const hasTrip = tu && (!tripId || tu.tripId === tripId);
+  const pred = tripPrediction(vehicle);
 
   const now = Date.now() / 1000;
-  const stops = hasTrip ? tu.stops.filter((s) => s.time >= now - 30) : [];
-  const status = delayStatus(mode, hasTrip ? tu : null, stops);
+  const stops = pred.stops.filter((s) => s.time >= now - 30);
+  const status =
+    pred.source === "schedule"
+      ? { cls: "unknown", label: "Scheduled times", detail: "No realtime prediction for this trip" }
+      : delayStatus(mode, pred.tu || (hasTrip ? tu : null), stops);
   const updated = vehicle.timestamp ? formatClock(vehicle.timestamp) : "—";
 
   // Current trip: where it's headed and when it started, from the trip update or the position report.
   const directionId = hasTrip ? tu.directionId : v.trip?.directionId;
-  const headsign = tripHeadsign(mode, { ...(hasTrip ? tu : {}), directionId }, route);
+  const headsign = tripHeadsign(mode, { ...(hasTrip ? tu : {}), directionId, stops: pred.all || (hasTrip ? tu.stops : []) }, route);
   const startTime = (hasTrip && tu.startTime) || v.trip?.startTime;
   const desc = routeInfo(mode, route.code)?.desc;
   const nextStop = stops.find((s) => s.relationship !== "SKIPPED");
 
+  const total = pred.all?.length;
+  const passed = total ? total - stops.length : null;
   const tripRows = [
     ["Trip", tripId ? esc(tripId) : "—"],
+    ...(total ? [["Progress", `${passed} of ${total} stops done`]] : []),
     ["Started", startTime ? esc(formatGtfsTime(startTime)) : "—"],
-    ["Next stop", nextStop ? `${esc(stopName(mode, nextStop.stopId))} · ${formatMinutes(nextStop.time, now)}` : "—"]
+    ["Next stop", nextStop ? `${esc(findStop(mode, nextStop.stopId)?.name || nextStop.name || stopName(mode, nextStop.stopId))} · ${formatMinutes(nextStop.time, now)}` : "—"]
   ];
 
   const list = stops.length
     ? `<ol class="tp-stops">${stops.map((s, i) => stopRow(mode, s, i, now)).join("")}</ol>`
-    : `<p class="tp-empty">${hasTrip ? "No upcoming stops reported." : "Waiting for trip updates…"}</p>`;
+    : `<p class="tp-empty">${pred.source === "loading" ? "Loading predictions…" : pred.source === "none" ? "No predictions for this trip yet." : "No upcoming stops reported."}</p>`;
+  const sourceNote = {
+    transitland: "Predictions from Transitland",
+    metro: "Predictions from Metro's live feed",
+    schedule: "Scheduled times from Transitland"
+  }[pred.source];
 
   // keep the list's scroll position across live re-renders
   const prevScroll = resetScroll ? 0 : panel.querySelector(".tp-stops")?.scrollTop || 0;
@@ -420,12 +435,13 @@ function renderTripPanel(resetScroll = false) {
 
     <dl class="tp-meta">
       <div><dt>Speed</dt><dd>${formatSpeed(v.position?.speed)}</dd></div>
-      <div><dt>Stops left</dt><dd>${hasTrip ? stops.length : "—"}</dd></div>
+      <div><dt>Stops left</dt><dd>${stops.length || "—"}</dd></div>
       <div><dt>Updated</dt><dd>${updated}</dd></div>
     </dl>
 
     <div class="tp-section-title">Upcoming stops</div>
-    ${list}`;
+    ${list}
+    ${sourceNote ? `<div class="tp-source">${esc(sourceNote)}</div>` : ""}`;
 
   panel.hidden = false;
   panel.querySelector(".tp-close").addEventListener("click", () => closeTripPanel());

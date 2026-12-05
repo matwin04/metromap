@@ -819,6 +819,19 @@ body {
   color: var(--text-muted);
 }
 
+.tp-stop-time.is-scheduled strong {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.tp-source {
+  padding: 6px 16px 10px;
+  font-size: 10px;
+  text-align: right;
+  color: var(--text-faint);
+  border-top: 1px solid var(--border);
+}
+
 .tp-stop-time.is-skipped {
   text-decoration: line-through;
   color: var(--text-faint);

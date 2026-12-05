@@ -57,6 +57,17 @@ const ANIMATE_MIN_ZOOM = 12; // below this, markers jump instead of gliding (che
 const RECONNECT_MS = 5000;
 const PING_MS = 30000;
 
+// Transitland REST API: realtime predictions for stop boards and the selected trip.
+// https://www.transit.land/documentation/rest-api/
+const TRANSITLAND_BASE = "https://transit.land/api/v2/rest";
+const TRANSITLAND_API_KEY = "WOo9vL8ECMWN76EcKjsNGfo8YgNZ7c2u";
+const TRANSITLAND_FEEDS = {
+  rail: "f-9q5-metro~losangeles~rail",
+  bus: "f-9q5-metro~losangeles"
+};
+const TRANSITLAND_REFRESH_MS = 30000; // only while a stop or vehicle panel is open
+const TRANSITLAND_WINDOW_S = 90 * 60; // how far ahead stop boards look
+
 // Stop names + locations, built from Metro's static GTFS by scripts/build_stops.py.
 const STOPS_URL = "data/stops.json";
 const STOP_ZOOM = 15; // bus stops appear at or above this zoom (rail stations always)
