@@ -1,0 +1,339 @@
+{
+  "$comment": "Every agency on the map. Read by the server (server/agencies.js) and the browser (public/js/boot.js); scripts/build_stops.py reads metro.static. type: metro (LA Metro WebSockets + Swiftly), gtfs-rt (decoded by the server at /api/gtfsrt/{id}/…), gbfs (bike share). logo: Wikimedia Commons file, null when Commons has none. predictions: where stop boards and trip panels get predicted times, swiftly (api.goswift.ly, agency key in swiftly; the agency's own trip updates and timetable are the fallback) or gtfs-rt (the agency's own trip updates). color: used where the GTFS has no route colour. tripIdSuffix / routeIdPrefix: regexes stripped from realtime trip / route ids.",
+  "agencies": {
+    "metro": {
+      "type": "metro",
+      "name": "LA Metro",
+      "website": "https://www.metro.net",
+      "color": "#E16710",
+      "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/LAMetroLogo.svg",
+      "realtime": {
+        "rail": {
+          "vehicles": "wss://api.metro.net/ws/LACMTA_Rail/vehicle_positions",
+          "trips": "wss://api.metro.net/ws/LACMTA_Rail/trip_updates"
+        },
+        "bus": {
+          "vehicles": "wss://api.metro.net/ws/LACMTA/vehicle_positions",
+          "trips": "wss://api.metro.net/ws/LACMTA/trip_updates"
+        }
+      },
+      "static": {
+        "rail": "https://gitlab.com/LACMTA/gtfs_rail/-/raw/master/gtfs_rail.zip",
+        "bus": "https://gitlab.com/LACMTA/gtfs_bus/-/raw/master/gtfs_bus.zip"
+      },
+      "predictions": "swiftly",
+      "swiftly": {
+        "rail": "lametro-rail",
+        "bus": "lametro"
+      },
+      "railLines": {
+        "801": {
+          "name": "A Line",
+          "badge": "A",
+          "color": "#0072BC",
+          "icon": "https://lacmta.github.io/metro-iconography/Service_ALine.svg"
+        },
+        "802": {
+          "name": "B Line",
+          "badge": "B",
+          "color": "#EB131B",
+          "icon": "https://lacmta.github.io/metro-iconography/Service_BLine.svg"
+        },
+        "803": {
+          "name": "C Line",
+          "badge": "C",
+          "color": "#58A738",
+          "icon": "https://lacmta.github.io/metro-iconography/Service_CLine.svg"
+        },
+        "804": {
+          "name": "E Line",
+          "badge": "E",
+          "color": "#FDB913",
+          "icon": "https://lacmta.github.io/metro-iconography/Service_ELine2.svg"
+        },
+        "805": {
+          "name": "D Line",
+          "badge": "D",
+          "color": "#A05DA5",
+          "icon": "https://lacmta.github.io/metro-iconography/Service_DLine.svg"
+        },
+        "807": {
+          "name": "K Line",
+          "badge": "K",
+          "color": "#E56DB1",
+          "icon": "https://lacmta.github.io/metro-iconography/Service_KLine.svg"
+        }
+      },
+      "busTypes": {
+        "local": {
+          "label": "Local",
+          "color": "#E16710"
+        },
+        "rapid": {
+          "label": "Rapid",
+          "color": "#D11F2E"
+        },
+        "brt": {
+          "label": "G / J Line",
+          "color": "#5B6670"
+        }
+      },
+      "busLines": {
+        "901": {
+          "name": "G Line",
+          "badge": "G"
+        },
+        "910": {
+          "name": "J Line",
+          "badge": "J"
+        },
+        "950": {
+          "name": "J Line",
+          "badge": "J"
+        }
+      }
+    },
+    "bikeshare": {
+      "type": "gbfs",
+      "name": "Metro Bike Share",
+      "website": "https://bikeshare.metro.net",
+      "color": "#16A34A",
+      "logo": null,
+      "gbfs": "https://gbfs.bcycle.com/bcycle_lametro/"
+    },
+    "foothill": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "Foothill Transit",
+      "routeWord": "Line",
+      "color": "#00843D",
+      "website": "https://foothilltransit.org",
+      "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/Foothill_Transit_Logo.svg",
+      "realtime": {
+        "vehicles": "https://foothill_3rdparty.rideralerts.com/myStop/GTFS-Realtime.ashx?Type=VehiclePosition&serverid=0",
+        "trips": "https://foothill_3rdparty.rideralerts.com/myStop/GTFS-Realtime.ashx?Type=TripUpdate&serverid=0",
+        "alerts": "https://foothill_3rdparty.rideralerts.com/myStop/GTFS-Realtime.ashx?Type=Alert&serverid=0"
+      },
+      "static": [
+        "https://foothilltransit.rideralerts.com/myStop/GTFS-Zip.ashx",
+        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-foothill-transit-gtfs-101.zip?alt=media"
+      ],
+      "tripIdSuffix": "-v\\d+-a\\d+$",
+      "routeIdPrefix": "^[12]0*(?=\\d)"
+    },
+    "octa": {
+      "type": "gtfs-rt",
+      "predictions": "swiftly",
+      "name": "OC Bus",
+      "routeWord": "Route",
+      "color": "#0075BF",
+      "website": "https://www.octa.net",
+      "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/OC_Bus_logo.svg",
+      "swiftly": "octa",
+      "realtime": {
+        "vehicles": "https://api.octa.net/GTFSRealTime/protoBuf/VehiclePositions.aspx",
+        "trips": "https://api.octa.net/GTFSRealTime/protoBuf/TripUpdates.aspx",
+        "alerts": "https://api.octa.net/GTFSRealTime/protoBuf/ServiceAlerts.aspx"
+      },
+      "static": [
+        "https://www.octa.net/current/google_transit.zip",
+        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-orange-county-transportation-authority-octa-gtfs-15.zip?alt=media"
+      ]
+    },
+    "pasadena": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "Pasadena Transit",
+      "routeWord": "Route",
+      "color": "#C5003E",
+      "logo": null,
+      "realtime": {
+        "vehicles": "https://rt.pasadenatransit.net/rtt/public/utility/gtfsrealtime.aspx/vehicleposition",
+        "trips": "https://rt.pasadenatransit.net/rtt/public/utility/gtfsrealtime.aspx/tripupdate",
+        "alerts": "https://rt.pasadenatransit.net/rtt/public/utility/gtfsrealtime.aspx/alert"
+      },
+      "static": [
+        "https://rt.pasadenatransit.net/rtt/public/utility/gtfs.aspx",
+        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-pasadena-transit-gtfs-41.zip?alt=media"
+      ]
+    },
+    "ladot": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "LADOT DASH & Commuter Express",
+      "short": "LADOT",
+      "routeWord": "Line",
+      "color": "#00A1DE",
+      "website": "https://ladotbus.com",
+      "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/LADOT_logo.svg",
+      "realtime": {
+        "vehicles": "https://ladotbus.com/gtfs-rt/vehiclepositions",
+        "trips": "https://ladotbus.com/gtfs-rt/tripupdates",
+        "alerts": "https://ladotbus.com/gtfs-rt/alerts"
+      },
+      "static": [
+        "https://ladotbus.com/gtfs",
+        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-los-angeles-department-of-transportation-ladot-gtfs-1210.zip?alt=media"
+      ]
+    },
+    "bigbluebus": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "Big Blue Bus",
+      "routeWord": "Line",
+      "color": "#0067B1",
+      "website": "https://www.bigbluebus.com",
+      "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/Big_Blue_Bus_Logo.svg",
+      "realtime": {
+        "vehicles": "http://gtfs.bigbluebus.com/vehiclepositions.bin",
+        "trips": "http://gtfs.bigbluebus.com/tripupdates.bin",
+        "alerts": "http://gtfs.bigbluebus.com/alerts.bin"
+      },
+      "static": [
+        "http://gtfs.bigbluebus.com/current.zip",
+        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-big-blue-bus-gtfs-37.zip?alt=media"
+      ]
+    },
+    "longbeach": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "Long Beach Transit",
+      "routeWord": "Route",
+      "color": "#00A3E0",
+      "website": "https://ridelbt.com",
+      "logo": null,
+      "realtime": {
+        "vehicles": "https://lbtgtfs.lbtransit.com/TMGTFSRealTimeWebService/Vehicle/VehiclePositions.pb",
+        "trips": "https://lbtgtfs.lbtransit.com/TMGTFSRealTimeWebService/TripUpdate/TripUpdates.pb",
+        "alerts": "https://lbtgtfs.lbtransit.com/TMGTFSRealTimeWebService/Alert/Alerts.pb"
+      },
+      "static": [
+        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-long-beach-transit-lbt-gtfs-1198.zip?alt=media"
+      ]
+    },
+    "santaclarita": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "Santa Clarita Transit",
+      "routeWord": "Route",
+      "color": "#00843D",
+      "website": "https://santaclaritatransit.com",
+      "logo": null,
+      "realtime": {
+        "vehicles": "https://apps.santaclaritatransit.com/rtt/public/utility/gtfsrealtime.aspx/vehicleposition",
+        "trips": "https://apps.santaclaritatransit.com/rtt/public/utility/gtfsrealtime.aspx/tripupdate",
+        "alerts": "https://apps.santaclaritatransit.com/rtt/public/utility/gtfsrealtime.aspx/alert"
+      },
+      "static": [
+        "https://apps.santaclaritatransit.com/rtt/public/utility/gtfs.aspx",
+        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-santa-clarita-transit-gtfs-812.zip?alt=media"
+      ]
+    },
+    "avta": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "Antelope Valley Transit",
+      "short": "AVTA",
+      "routeWord": "Route",
+      "color": "#E31837",
+      "website": "https://www.avta.com",
+      "logo": null,
+      "realtime": {
+        "vehicles": "https://track-it.avta.com/InfoPoint/GTFS-Realtime.ashx?Type=VehiclePosition",
+        "trips": "https://track-it.avta.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate",
+        "alerts": "https://track-it.avta.com/InfoPoint/GTFS-Realtime.ashx?Type=Alert"
+      },
+      "static": [
+        "https://www.avta.com/userfiles/files/AVTA_GTFS.zip"
+      ]
+    },
+    "burbank": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "BurbankBus",
+      "routeWord": "Route",
+      "color": "#4B8B3B",
+      "website": "https://rideburbankbus.com",
+      "logo": null,
+      "realtime": {
+        "vehicles": "https://rideburbankbus.com/gtfs-rt/vehiclepositions",
+        "trips": "https://rideburbankbus.com/gtfs-rt/tripupdates",
+        "alerts": "https://rideburbankbus.com/gtfs-rt/alerts"
+      },
+      "static": [
+        "https://rideburbankbus.com/gtfs",
+        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-burbankbus-gtfs-2149.zip?alt=media"
+      ]
+    },
+    "montebello": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "Montebello Bus Lines",
+      "routeWord": "Line",
+      "color": "#00529B",
+      "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/Montebello_Bus_Lines_Logo.svg",
+      "realtime": {
+        "vehicles": "https://mbl.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=VehiclePosition",
+        "trips": "https://mbl.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate",
+        "alerts": "https://mbl.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=Alert"
+      },
+      "static": [
+        "https://mbl.rideralerts.com/InfoPoint/GTFS-Zip.ashx",
+        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-montebello-bus-lines-gtfs-2201.zip?alt=media"
+      ]
+    },
+    "norwalk": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "Norwalk Transit",
+      "routeWord": "Route",
+      "color": "#1B4F9C",
+      "logo": null,
+      "realtime": {
+        "vehicles": "https://nts.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=VehiclePosition",
+        "trips": "https://nts.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate",
+        "alerts": "https://nts.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=Alert"
+      },
+      "static": [
+        "https://nts.rideralerts.com/InfoPoint/GTFS-Zip.ashx",
+        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-norwalk-transit-system-nts-gtfs-2242.zip?alt=media"
+      ]
+    },
+    "commerce": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "Commerce Bus",
+      "routeWord": "Route",
+      "color": "#6D2077",
+      "website": "https://citycommbus.com",
+      "logo": null,
+      "realtime": {
+        "vehicles": "https://citycommbus.com/gtfs-rt/vehiclepositions",
+        "trips": "https://citycommbus.com/gtfs-rt/tripupdates",
+        "alerts": "https://citycommbus.com/gtfs-rt/alerts"
+      },
+      "static": [
+        "https://citycommbus.com/gtfs",
+        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-commerce-municipal-bus-lines-gtfs-994.zip?alt=media"
+      ]
+    },
+    "beachcities": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "Beach Cities Transit",
+      "routeWord": "Line",
+      "color": "#0093B2",
+      "website": "https://redondobeachbct.com",
+      "logo": null,
+      "realtime": {
+        "vehicles": "https://redondobeachbct.com/gtfs-rt/vehiclepositions",
+        "trips": "https://redondobeachbct.com/gtfs-rt/tripupdates",
+        "alerts": "https://redondobeachbct.com/gtfs-rt/alerts"
+      },
+      "static": [
+        "https://redondobeachbct.com/gtfs",
+        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-beach-cities-transit-gtfs-1999.zip?alt=media"
+      ]
+    }
+  }
+}

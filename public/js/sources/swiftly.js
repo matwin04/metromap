@@ -55,12 +55,16 @@ function swRoutes(mode) {
   return swRouteList[mode];
 }
 
-// Swiftly's route id for a map route code ("801", "720").
+// Swiftly's route id for a map route code ("801", "720"). For other agencies the
+// code is the GTFS route_id, so their short name ("43") is tried too.
 async function swRouteId(mode, code) {
   const routes = await swRoutes(mode);
-  const c = String(code);
-  const r = routes.find((x) => [x.id, x.shortName, x.routeShortName].some((v) => v != null && (String(v) === c || String(v).split("-")[0] === c)));
-  return r ? String(r.id ?? r.routeId) : c;
+  const names = [String(code), isRtMode(mode) ? routeInfo(mode, code)?.short : null].filter(Boolean);
+  for (const c of names) {
+    const r = routes.find((x) => [x.id, x.shortName, x.routeShortName].some((v) => v != null && (String(v) === c || String(v).split("-")[0] === c)));
+    if (r) return String(r.id ?? r.routeId);
+  }
+  return String(code);
 }
 
 const pointOf = (o) => {
@@ -207,8 +211,17 @@ async function fetchStopBoard(stop) {
   if (selectedStop && `${selectedStop.mode}:${selectedStop.id}` === id) renderStopPanel();
 }
 
+// A Swiftly route as one of an agency's GTFS routes: same id, else same short name.
+function swAgencyRoute(mode, p) {
+  const routes = stopIndex.routes[mode] || {};
+  const id = [p.routeId, p.routeShortName].map((v) => (v == null ? "" : String(v))).find((v) => Object.hasOwn(routes, v));
+  const byName = Object.keys(routes).find((k) => p.routeShortName != null && routes[k].short === String(p.routeShortName));
+  return agencyRoute(mode, id || byName || p.routeShortName || p.routeId);
+}
+
 function predictionRow(mode, p) {
-  const route = mode === "rail" ? railRoute(p.routeId) || railRoute(p.routeShortName) : busRoute(p.routeShortName || p.routeId);
+  const route =
+    mode === "rail" ? railRoute(p.routeId) || railRoute(p.routeShortName) : mode === "bus" ? busRoute(p.routeShortName || p.routeId) : swAgencyRoute(mode, p);
   if (!route) return null;
   const key = p.vehicleId && vehicles[`${mode}:${p.vehicleId}`] ? `${mode}:${p.vehicleId}` : findVehicleByTrip(mode, p.tripId);
   const tu = key && tripUpdates[key];
@@ -229,10 +242,11 @@ function findVehicleByTrip(mode, tripId) {
 }
 
 // Rows for the open stop board: Swiftly when it answered, else Metro's WebSocket trip
-// updates. GTFS-realtime agencies use their own trip updates.
+// updates. GTFS-realtime agencies use Swiftly when they have it and it predicts
+// something, else their own trip updates and timetable.
 function stopBoardRows(stop, now) {
-  if (isRtMode(stop.mode)) return rtStopBoard(stop, now);
   const board = swBoards[`${stop.mode}:${stop.id}`];
+  if (isRtMode(stop.mode) && !(hasSwiftly(stop.mode) && board?.rows?.length && !board.error)) return rtStopBoard(stop, now);
   if (board?.rows && !board.error) {
     return {
       source: "swiftly",
@@ -312,11 +326,17 @@ async function fetchTripPrediction(key) {
 
 // What the trip panel shows: Swiftly's predictions when it has them for this vehicle,
 // else Metro's WebSocket trip update.
+// Other agencies on Swiftly fall back to their own trip updates and timetable.
 function tripPrediction(vehicle) {
   const tripId = vehicle.data.vehicle?.trip?.tripId;
-  if (isRtMode(vehicle.mode)) return rtTripPrediction(vehicle);
   const sw = swTrips[vehicle.key];
   const swOk = sw && !sw.error && (!tripId || sw.tripId === String(tripId));
+  if (isRtMode(vehicle.mode)) {
+    if (!(hasSwiftly(vehicle.mode) && swOk)) return rtTripPrediction(vehicle);
+    const tu = tripUpdates[vehicle.key];
+    const tuOk = tu?.stops.length && (!tripId || String(tu.tripId) === String(tripId));
+    return { source: "swiftly", tu: tuOk ? tu : null, stops: sw.stops, all: sw.all, nextIndex: sw.nextIndex, headsign: sw.headsign || undefined };
+  }
   const tu = tripUpdates[vehicle.key];
   const tuOk = tu && (!tripId || tu.tripId === tripId) && tu.stops.length;
 
@@ -332,14 +352,14 @@ function tripPrediction(vehicle) {
 function refreshPredictions() {
   const mode = selectedKey ? vehicles[selectedKey]?.mode : selectedStop?.mode;
   if (isRtMode(mode)) {
-    // no Swiftly for these: the agency's own trip updates, plus its timetable
+    // the agency's own trip updates, plus its timetable (the fallback when it's on Swiftly)
     refreshRtTrips(mode);
     if (selectedKey) loadTripSchedule(mode, vehicles[selectedKey]?.data.vehicle?.trip?.tripId);
     else {
       const stop = findStop(mode, selectedStop.id);
       if (stop) loadStopSchedule(stop);
     }
-    return;
+    if (!hasSwiftly(mode)) return;
   }
   if (selectedKey) fetchTripPrediction(selectedKey);
   else if (selectedStop) {

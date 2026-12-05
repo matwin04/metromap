@@ -51,3 +51,9 @@ function routeBadge(route, cls = "") {
     ? `<img class="route-icon ${cls}" src="${esc(route.icon)}" alt="${esc(route.name)}">`
     : `<span class="badge route-pill ${cls}" style="${routeStyle(route)}">${esc(route.badge)}</span>`;
 }
+
+// A Wikimedia Commons Special:FilePath logo URL, as a PNG thumbnail this many
+// pixels wide (Commons renders SVGs to PNG on request).
+function logoUrl(url, width) {
+  return url.includes("Special:FilePath/") ? `${url}?width=${width}` : url;
+}
