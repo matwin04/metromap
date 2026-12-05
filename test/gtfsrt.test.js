@@ -106,8 +106,8 @@ globalThis.fetch = async (input, init) => {
 };
 
 const { default: app } = await import("../main.js");
-const { clearCache } = await import("../gtfsrt.js");
-const { clearStaticCache } = await import("../gtfs-static.js");
+const { clearCache } = await import("../server/gtfsrt.js");
+const { clearStaticCache } = await import("../server/gtfs-static.js");
 
 let server;
 let base;
@@ -240,11 +240,49 @@ test("unknown agencies and feeds are 404s, upstream failures 502s", async () => 
 
 test("serves the site but not the server code", async () => {
   assert.equal((await get("/")).status, 200);
-  assert.equal((await get("/js/config.js")).status, 200);
-  assert.equal((await get("/gtfsrt.js")).status, 404);
-  assert.equal((await get("/package.json")).status, 404);
+  for (const file of ["/js/boot.js", "/js/core/config.js", "/js/core/theme.js", "/css/main.css", "/img/rail.svg", "/data/stops.json"]) {
+    assert.equal((await get(file)).status, 200, file);
+  }
+  for (const file of ["/gtfsrt.js", "/server/gtfsrt.js", "/main.js", "/package.json", "/public/index.html"]) {
+    assert.equal((await get(file)).status, 404, file);
+  }
 });
 
-test("Swiftly proxy only allows Metro paths", async () => {
+test("index.html's boot script loads every script in public/js", async () => {
+  const { readdir } = await import("node:fs/promises");
+  const boot = await (await get("/js/boot.js")).text();
+  const files = (await readdir(new URL("../public/js", import.meta.url), { recursive: true })).filter((f) => f.endsWith(".js") && f !== "boot.js");
+  for (const f of files) assert.ok(boot.includes(`"js/${f}"`), `boot.js doesn't load js/${f}`);
+  for (const [, src] of boot.matchAll(/"(js\/[^"]+\.js)"/g)) assert.equal((await get(`/${src}`)).status, 200, src);
+});
+
+test("agencies.json is the one agency list, for the server and the browser", async () => {
+  const res = await get("/data/agencies.json");
+  assert.equal(res.status, 200);
+  const { agencies } = await res.json();
+  const { AGENCIES } = await import("../server/agencies.js");
+  const rt = Object.keys(agencies).filter((id) => agencies[id].type === "gtfs-rt");
+  assert.deepEqual(Object.keys(AGENCIES), rt);
+  const listed = await (await get("/api/gtfsrt")).json();
+  assert.deepEqual(listed.map((a) => a.id), rt);
+  for (const [id, a] of Object.entries(agencies)) {
+    assert.ok(a.name && /^#[0-9A-F]{6}$/i.test(a.color), `${id}: name and colour`);
+    assert.ok(a.logo === null || a.logo.startsWith("https://commons.wikimedia.org/wiki/Special:FilePath/"), `${id}: logo`);
+    if (a.type === "gtfs-rt") {
+      assert.ok(a.realtime.vehicles && a.realtime.trips && a.static.length, `${id}: feed URLs`);
+    }
+  }
+  assert.ok(agencies.metro.realtime.rail.vehicles.startsWith("wss://"));
+  assert.ok(agencies.metro.static.bus && agencies.bikeshare.gbfs);
+  assert.equal(AGENCIES.foothill.tripId("t4BF-b2753-sl7-v50-a2"), "t4BF-b2753-sl7");
+});
+
+test("Swiftly proxy only allows the agencies on Swiftly (Metro, OC Bus)", async () => {
   assert.equal((await get("/api/swiftly?path=real-time/other/predictions")).status, 400);
+  assert.equal((await get("/api/swiftly?path=real-time/foothill/predictions")).status, 400);
+  for (const agency of ["lametro", "lametro-rail", "octa"]) {
+    requests.length = 0;
+    await get(`/api/swiftly?path=${encodeURIComponent(`real-time/${agency}/predictions?stop=1`)}`);
+    assert.deepEqual(requests, [`https://api.goswift.ly/real-time/${agency}/predictions?stop=1`]);
+  }
 });

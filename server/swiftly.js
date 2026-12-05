@@ -1,9 +1,18 @@
-// swiftly.js
+// server/swiftly.js
 // Proxy for Swiftly's API, used only if the browser can't call api.goswift.ly
 // directly (CORS). /api/swiftly?path=real-time/lametro-rail/predictions?stop=…
+// Only the Swiftly agencies named in agencies.json are allowed.
+import { AGENCY_DATA } from "./agencies.js";
+
 const BASE = "https://api.goswift.ly/";
 const KEY = process.env.SWIFTLY_API_KEY || "a083dc68622b251fd4fa2a63e055c3c9";
-const ALLOWED = /^(real-time|info)\/(lametro|lametro-rail)\/[a-z-]+(\?.*)?$/;
+export const SWIFTLY_KEYS = new Set(
+  Object.values(AGENCY_DATA)
+    .filter((a) => a.predictions === "swiftly")
+    .flatMap((a) => (typeof a.swiftly === "string" ? [a.swiftly] : Object.values(a.swiftly || {})))
+);
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const ALLOWED = new RegExp(`^(real-time|info)/(${[...SWIFTLY_KEYS].map(escape).join("|")})/[a-z-]+(\\?.*)?$`);
 
 export async function swiftlyProxy(req, res) {
   const path = String(req.query.path || "");

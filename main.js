@@ -1,5 +1,6 @@
 // main.js
-// Express server for the map: serves the static site and the small API it needs.
+// Express server for the map: serves the static site (public/) and the small API
+// it needs (modules in server/).
 // Runs locally with `npm start` and on Vercel (vercel.json routes everything here).
 //
 //   GET /api/gtfsrt                         agencies with GTFS-realtime feeds
@@ -9,12 +10,13 @@
 //   GET /api/static/:agency/trips/:trip     a trip's scheduled stop times
 //   GET /api/static/:agency/stops/:stop/departures   scheduled departures around now (?minutes=90)
 //   GET /api/swiftly?path=real-time/...     Swiftly proxy, used if the browser can't call Swiftly (CORS)
+//   GET /data/agencies.json                 every agency: names, colours, logos, feed URLs (static file)
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
-import { AGENCIES, FEED_TYPES, FeedError, filterRoutes, getFeed } from "./gtfsrt.js";
-import { loadedStatic, stopDepartures, stopsFile, tripSchedule } from "./gtfs-static.js";
-import { swiftlyProxy } from "./swiftly.js";
+import { AGENCIES, FEED_TYPES, FeedError, filterRoutes, getFeed } from "./server/gtfsrt.js";
+import { loadedStatic, stopDepartures, stopsFile, tripSchedule } from "./server/gtfs-static.js";
+import { swiftlyProxy } from "./server/swiftly.js";
 
 const app = express();
 const __filename = fileURLToPath(import.meta.url);
@@ -22,15 +24,12 @@ const __dirname = path.dirname(__filename);
 
 // =============================================
 // STATIC SITE
-// Only the site's own files, not the server code next to them.
+// Everything in public/ (on Vercel the CDN serves it, see vercel.json).
 // =============================================
 
-app.get("/", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
-for (const file of ["main.css", "rail.svg"]) {
-  app.get(`/${file}`, (req, res) => res.sendFile(path.join(__dirname, file)));
-}
-app.use("/js", express.static(path.join(__dirname, "js")));
-app.use("/data", express.static(path.join(__dirname, "data"), { maxAge: "1h" }));
+const PUBLIC = path.join(__dirname, "public");
+app.use("/data", express.static(path.join(PUBLIC, "data"), { maxAge: "1h" }));
+app.use(express.static(PUBLIC));
 
 // =============================================
 // LIVE DATA: official GTFS-realtime feeds (see gtfsrt.js)

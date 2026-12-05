@@ -22,6 +22,66 @@
   --bike-empty: #9ca3af;
   --shadow: 0 8px 24px rgba(17, 24, 39, 0.12), 0 1px 3px rgba(17, 24, 39, 0.08);
   --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+
+  --surface: #fff; /* popups, tooltips, map controls, timeline dots */
+  --subtle: #f3f4f6; /* stat boxes, hover rows */
+  --strong: #1f2937; /* rail station rings, stop icons */
+  --selected: #111827; /* outline around the selected vehicle */
+  --live-text: #16a34a;
+  --late-text: #b45309;
+  --early-text: #1d4ed8;
+  --status-on-time-bg: #dcfce7;
+  --status-on-time-fg: #166534;
+  --status-early-bg: #dbeafe;
+  --status-early-fg: #1e40af;
+  --status-late-bg: #fef3c7;
+  --status-late-fg: #92400e;
+  --status-canceled-bg: #fee2e2;
+  --status-canceled-fg: #991b1b;
+  --status-unknown-bg: #f3f4f6;
+  --status-unknown-fg: #4b5563;
+  /* soften the standard OSM colours so markers stay the focus */
+  --basemap-filter: saturate(0.35) brightness(1.04) contrast(0.92);
+}
+
+/* =========================
+   DARK THEME
+   Bootstrap switches its own colours on data-bs-theme="dark" (set by
+   js/core/theme.js); these are the app's. The basemap is the same keyless
+   OpenStreetMap tiles, inverted and toned down.
+========================= */
+
+[data-bs-theme="dark"] {
+  color-scheme: dark;
+  --bs-body-color: #e5e7eb;
+  --bs-secondary-color: #9ca3af;
+  --bs-emphasis-color: #f9fafb;
+
+  --bg: #1a1d21;
+  --panel: rgba(24, 27, 32, 0.9);
+  --border: rgba(255, 255, 255, 0.1);
+  --text-muted: #9ca3af;
+  --text-faint: #6b7280;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.35);
+
+  --surface: #22262c;
+  --subtle: #2d323a;
+  --strong: #e5e7eb;
+  --selected: #f9fafb;
+  --live-text: #4ade80;
+  --late-text: #fbbf24;
+  --early-text: #93c5fd;
+  --status-on-time-bg: rgba(34, 197, 94, 0.18);
+  --status-on-time-fg: #86efac;
+  --status-early-bg: rgba(59, 130, 246, 0.2);
+  --status-early-fg: #93c5fd;
+  --status-late-bg: rgba(245, 158, 11, 0.2);
+  --status-late-fg: #fcd34d;
+  --status-canceled-bg: rgba(239, 68, 68, 0.2);
+  --status-canceled-fg: #fca5a5;
+  --status-unknown-bg: rgba(255, 255, 255, 0.08);
+  --status-unknown-fg: #d1d5db;
+  --basemap-filter: invert(1) hue-rotate(180deg) saturate(0.3) brightness(0.9) contrast(0.85);
 }
 
 html,
@@ -238,7 +298,7 @@ body {
   box-shadow: none;
 }
 .legend-dot.stop-rail {
-  border: 2px solid #1f2937;
+  border: 2px solid var(--strong);
 }
 .legend-dot.stop-bus {
   border: 1.5px solid #6b7280;
@@ -294,7 +354,7 @@ body {
 }
 
 .vm.is-selected {
-  outline: 3px solid #111827;
+  outline: 3px solid var(--selected);
   outline-offset: 2px;
 }
 
@@ -331,7 +391,7 @@ body {
 }
 
 .bus-pin.is-selected {
-  outline: 3px solid #111827;
+  outline: 3px solid var(--selected);
   outline-offset: 1px;
 }
 
@@ -373,9 +433,44 @@ body {
   font-family: var(--bs-body-font-family);
 }
 
-/* soften the standard OSM colours so markers stay the focus */
 .basemap {
-  filter: saturate(0.35) brightness(1.04) contrast(0.92);
+  filter: var(--basemap-filter);
+}
+
+.leaflet-tooltip,
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip,
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  background: var(--surface);
+  color: var(--bs-body-color);
+}
+
+.leaflet-bar a {
+  border-bottom-color: var(--border);
+}
+
+.leaflet-tooltip-top::before {
+  border-top-color: var(--surface);
+}
+.leaflet-tooltip-bottom::before {
+  border-bottom-color: var(--surface);
+}
+.leaflet-tooltip-left::before {
+  border-left-color: var(--surface);
+}
+.leaflet-tooltip-right::before {
+  border-right-color: var(--surface);
+}
+
+.leaflet-container .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--text-muted);
+}
+
+.leaflet-container .leaflet-control-attribution a,
+.leaflet-container a.leaflet-popup-close-button {
+  color: var(--text-muted);
 }
 
 .leaflet-tooltip {
@@ -425,7 +520,7 @@ body {
 .bp-stat {
   padding: 8px;
   border-radius: 10px;
-  background: #f3f4f6;
+  background: var(--subtle);
 }
 
 .bp-stat strong {
@@ -551,25 +646,25 @@ body {
 }
 
 .tp-status.on-time {
-  --status-bg: #dcfce7;
-  --status-fg: #166534;
+  --status-bg: var(--status-on-time-bg);
+  --status-fg: var(--status-on-time-fg);
 }
 .tp-status.early {
-  --status-bg: #dbeafe;
-  --status-fg: #1e40af;
+  --status-bg: var(--status-early-bg);
+  --status-fg: var(--status-early-fg);
 }
 .tp-status.late {
-  --status-bg: #fef3c7;
-  --status-fg: #92400e;
+  --status-bg: var(--status-late-bg);
+  --status-fg: var(--status-late-fg);
 }
 .tp-status.very-late,
 .tp-status.canceled {
-  --status-bg: #fee2e2;
-  --status-fg: #991b1b;
+  --status-bg: var(--status-canceled-bg);
+  --status-fg: var(--status-canceled-fg);
 }
 .tp-status.unknown {
-  --status-bg: #f3f4f6;
-  --status-fg: #4b5563;
+  --status-bg: var(--status-unknown-bg);
+  --status-fg: var(--status-unknown-fg);
 }
 
 .tp-meta {
@@ -644,7 +739,7 @@ body {
   height: 12px;
   border: 2px solid var(--route, var(--accent));
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
 }
 
 .tp-stop.is-next .tp-dot {
@@ -733,12 +828,13 @@ body {
   height: 34px;
   border-radius: 50%;
   font-weight: 700;
-  color: #fff;
-  background: #1f2937;
+  color: var(--bs-body-bg);
+  background: var(--strong);
 }
 
 .sp-icon.bus {
   border-radius: 8px;
+  color: #fff;
   background: #6b7280;
 }
 
@@ -781,7 +877,7 @@ body {
 }
 
 .sp-arrival:not(:disabled):hover {
-  background: #f3f4f6;
+  background: var(--subtle);
 }
 
 .sp-arrival:disabled {
@@ -865,11 +961,11 @@ body {
 }
 
 .tp-stop-delay.late {
-  color: #b45309;
+  color: var(--late-text);
 }
 
 .tp-stop-delay.early {
-  color: #1d4ed8;
+  color: var(--early-text);
 }
 
 .tp-stop.is-skipped .tp-stop-name,
@@ -964,7 +1060,7 @@ body {
 }
 
 .tp-kind.is-live {
-  color: #16a34a;
+  color: var(--live-text);
 }
 
 .tp-sched {
@@ -1037,4 +1133,43 @@ body {
 .agency-row.is-off .layer-count,
 .agency-row.is-off .form-check-label {
   opacity: 0.5;
+}
+
+/* =========================
+   THEME BUTTON + AGENCY LOGOS
+========================= */
+
+.theme-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.theme-toggle:hover,
+.theme-toggle:focus-visible {
+  color: var(--bs-body-color);
+  background: var(--subtle);
+}
+
+/* Logos from Wikimedia Commons, on a white chip so they read in dark mode too. */
+.agency-logo {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  padding: 1px;
+  border-radius: 4px;
+  background: #fff;
+  object-fit: contain;
+  vertical-align: -0.25em;
 }
