@@ -273,7 +273,8 @@ function handleTripUpdate(mode, data) {
         relationship: s.scheduleRelationship || "SCHEDULED"
       };
     })
-    .filter((s) => Number.isFinite(s.time))
+    // Agencies with a timetable can turn a delay into a time later (schedule.js).
+    .filter((s) => Number.isFinite(s.time) || (isRtMode(mode) && s.delay != null))
     .sort((a, b) => a.stopSequence - b.stopSequence);
 
   // Trips with no vehicle on the map are still listed on stop boards.
@@ -347,6 +348,15 @@ function closeTripPanel({ keepPanel = false } = {}) {
   if (!keepPanel) hidePanel();
 }
 
+const STATUS_ICONS = {
+  "on-time": "mdi-check-circle",
+  late: "mdi-clock-alert-outline",
+  "very-late": "mdi-clock-alert",
+  early: "mdi-clock-fast",
+  canceled: "mdi-cancel",
+  unknown: "mdi-access-point"
+};
+
 // Overall delay = delay at the next upcoming stop that reports one.
 function delayStatus(mode, trip, stops) {
   if (trip?.relationship === "CANCELED") return { cls: "canceled", label: "Canceled", detail: "" };
@@ -362,6 +372,8 @@ function delayStatus(mode, trip, stops) {
   return { cls: "early", label: `${mins} min early`, detail: at };
 }
 
+// One upcoming stop: predicted time (or estimated / scheduled), and the
+// scheduled time beside it when they differ.
 function stopRow(mode, s, i, now) {
   const skipped = s.relationship === "SKIPPED";
   const stop = placeFor(mode, s);
@@ -371,13 +383,18 @@ function stopRow(mode, s, i, now) {
     const m = Math.round(Math.abs(s.delay) / 60);
     delay = `<span class="tp-stop-delay ${s.delay > 0 ? "late" : "early"}">${s.delay > 0 ? "+" : "−"}${m} min</span>`;
   }
+  const sched = s.scheduled != null && Math.abs(s.time - s.scheduled) >= 60 ? `<small class="tp-sched"><i class="mdi mdi-calendar-clock" aria-hidden="true"></i>${formatClock(s.scheduled)}</small>` : "";
+  const kind = s.estimated
+    ? `<i class="mdi mdi-calendar-clock tp-kind" title="${s.delay != null ? "Estimated from the timetable and the current delay" : "Scheduled"}" aria-hidden="true"></i>`
+    : `<i class="mdi mdi-access-point tp-kind is-live" title="Live prediction" aria-hidden="true"></i>`;
   return `
-    <li class="tp-stop${i === 0 ? " is-next" : ""}${skipped ? " is-skipped" : ""}${stop ? ` is-link" data-lat="${stop.lat}" data-lon="${stop.lon}` : ""}">
+    <li class="tp-stop${i === 0 ? " is-next" : ""}${skipped ? " is-skipped" : ""}${s.estimated ? " is-estimated" : ""}${stop ? ` is-link" data-lat="${stop.lat}" data-lon="${stop.lon}` : ""}">
       <span class="tp-dot"></span>
       <span class="tp-stop-name">${name ? esc(name) : `<span class="tp-stop-id">${esc(s.stopId)}</span>`}</span>
       <span class="tp-stop-time">
-        <strong>${skipped ? "Skipped" : formatMinutes(s.time, now)}</strong>
+        <strong>${skipped ? "Skipped" : `${kind}${formatMinutes(s.time, now)}`}</strong>
         <small>${formatClock(s.time)}</small>
+        ${sched}
         ${delay}
       </span>
     </li>`;
@@ -405,11 +422,14 @@ function renderTripPanel(resetScroll = false) {
   const delayStops = pred.source === "swiftly" && delayTrip ? delayTrip.stops.filter((s) => s.time >= now - 30) : stops;
   const status = delayStatus(mode, delayTrip, delayStops);
   if (status.cls === "unknown" && pred.source === "swiftly") Object.assign(status, { label: "Live predictions", detail: "" });
+  if (status.cls === "unknown" && pred.source === "schedule") Object.assign(status, { label: "Scheduled times", detail: "No live prediction for this trip" });
+  if (status.cls === "unknown" && pred.source === "feed") Object.assign(status, { label: "Live predictions", detail: "" });
+  if (status.cls === "unknown" && (pred.source === "none" || pred.source === "loading")) Object.assign(status, { label: pred.source === "none" ? "No prediction yet" : "Loading…", detail: "" });
   const updated = vehicle.timestamp ? formatClock(vehicle.timestamp) : "—";
 
   // Current trip: where it's headed and when it started, from the trip update or the position report.
   const directionId = (hasTrip ? tu.directionId : null) ?? v.trip?.directionId;
-  const headsign = tripHeadsign(mode, { ...(hasTrip ? tu : {}), directionId, stops: pred.all || (hasTrip ? tu.stops : []) }, route);
+  const headsign = pred.headsign || tripHeadsign(mode, { ...(hasTrip ? tu : {}), directionId, stops: pred.all || (hasTrip ? tu.stops : []) }, route);
   const startTime = (hasTrip && tu.startTime) || v.trip?.startTime;
   const desc = routeInfo(mode, route.code)?.desc;
   const nextStop = stops.find((s) => s.relationship !== "SKIPPED");
@@ -419,7 +439,7 @@ function renderTripPanel(resetScroll = false) {
   const tripRows = [
     ["Trip", tripId ? esc(tripId) : "—"],
     ...(total ? [["Progress", `${passed} of ${total} stops done`]] : []),
-    ["Started", startTime ? esc(formatGtfsTime(startTime)) : "—"],
+    ["Started", startTime ? esc(formatGtfsTime(startTime)) : pred.start ? esc(formatClock(pred.start)) : "—"],
     ["Next stop", nextStop ? `${esc(placeFor(mode, nextStop)?.name || stopName(mode, nextStop.stopId))} · ${formatMinutes(nextStop.time, now)}` : "—"]
   ];
 
@@ -429,7 +449,8 @@ function renderTripPanel(resetScroll = false) {
   const sourceNote = {
     swiftly: "Predictions from Swiftly",
     metro: "Predictions from Metro's live feed",
-    feed: `Predictions from ${GTFS_RT_AGENCIES[mode]?.name}'s live feed`
+    feed: `Live predictions from ${GTFS_RT_AGENCIES[mode]?.name}, timetable from its GTFS`,
+    schedule: `Timetable from ${GTFS_RT_AGENCIES[mode]?.name}'s GTFS`
   }[pred.source];
 
   // keep the list's scroll position across live re-renders
@@ -447,23 +468,23 @@ function renderTripPanel(resetScroll = false) {
     </div>
 
     <div class="tp-status ${status.cls}">
-      <span class="tp-status-label">${esc(status.label)}</span>
+      <span class="tp-status-label"><i class="mdi ${STATUS_ICONS[status.cls] || "mdi-help-circle-outline"}" aria-hidden="true"></i>${esc(status.label)}</span>
       <span class="tp-status-detail">${esc(status.detail)}</span>
     </div>
 
-    <div class="tp-section-title">Current trip</div>
+    <div class="tp-section-title"><i class="mdi mdi-routes" aria-hidden="true"></i>Current trip</div>
     ${desc ? `<p class="tp-desc">${esc(desc)}</p>` : ""}
     <dl class="tp-trip">
       ${tripRows.map(([k, val]) => `<div><dt>${k}</dt><dd>${val}</dd></div>`).join("")}
     </dl>
 
     <dl class="tp-meta">
-      <div><dt>Speed</dt><dd>${formatSpeed(v.position?.speed)}</dd></div>
-      <div><dt>Stops left</dt><dd>${stops.length || "—"}</dd></div>
-      <div><dt>Updated</dt><dd>${updated}</dd></div>
+      <div><dt><i class="mdi mdi-speedometer" aria-hidden="true"></i>Speed</dt><dd>${formatSpeed(v.position?.speed)}</dd></div>
+      <div><dt><i class="mdi mdi-map-marker-path" aria-hidden="true"></i>Stops left</dt><dd>${stops.length || "—"}</dd></div>
+      <div><dt><i class="mdi mdi-update" aria-hidden="true"></i>Updated</dt><dd>${updated}</dd></div>
     </dl>
 
-    <div class="tp-section-title">Upcoming stops</div>
+    <div class="tp-section-title"><i class="mdi mdi-clock-outline" aria-hidden="true"></i>Upcoming stops</div>
     ${list}
     ${sourceNote ? `<div class="tp-source">${esc(sourceNote)}</div>` : ""}`;
 

@@ -163,6 +163,7 @@ body {
 .layer-list .form-check-label {
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .form-check-input:checked {
@@ -924,4 +925,116 @@ body {
     max-height: 55%;
     border-radius: var(--bs-border-radius-lg) var(--bs-border-radius-lg) 0 0;
   }
+}
+
+/* =========================
+   ICONS (Material Design Icons) + OTHER AGENCIES
+========================= */
+
+.mdi::before {
+  vertical-align: -0.1em;
+}
+
+.brand-mark .mdi {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.layer-icon {
+  margin-right: 6px;
+  font-size: 16px;
+  color: var(--text-muted);
+}
+
+.tp-section-title .mdi,
+.tp-meta dt .mdi,
+.tp-status-label .mdi {
+  margin-right: 4px;
+}
+
+.sp-icon .mdi {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.tp-kind {
+  margin-right: 3px;
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.tp-kind.is-live {
+  color: #16a34a;
+}
+
+.tp-sched {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  white-space: nowrap;
+}
+
+.tp-sched .mdi {
+  margin-right: 2px;
+  text-decoration: none;
+  display: inline-block;
+}
+
+.tp-stop.is-estimated .tp-stop-time strong {
+  font-weight: 500;
+}
+
+.agency-group {
+  display: block !important;
+}
+
+.agency-group summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.agency-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.agency-chevron {
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.agency-group details:not([open]) .agency-chevron {
+  transform: rotate(-90deg);
+}
+
+.agency-list {
+  display: grid;
+  gap: 2px;
+  max-height: 34vh;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.agency-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.agency-row .form-check-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.agency-row.is-off .layer-count,
+.agency-row.is-off .form-check-label {
+  opacity: 0.5;
 }

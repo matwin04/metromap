@@ -3,10 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Metro Live</title>
+    <title>LA Transit Live</title>
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -17,14 +18,14 @@
 
   <body>
     <main id="app">
-      <section id="map" aria-label="Map of live Metro trains, Metro, Foothill Transit and OC Bus buses, stops and bike share stations"></section>
+      <section id="map" aria-label="Map of live LA Metro trains, buses from Metro and other Southern California agencies, stops and bike share stations"></section>
 
       <header class="card app-panel" id="header">
         <div class="card-body">
           <div class="d-flex align-items-center gap-2">
-            <span class="brand-mark" aria-hidden="true">M</span>
+            <span class="brand-mark" aria-hidden="true"><i class="mdi mdi-transit-connection-variant"></i></span>
             <div class="min-w-0">
-              <h1 class="brand-title">Metro Live</h1>
+              <h1 class="brand-title">LA Transit Live</h1>
               <p class="brand-status">
                 <span class="status-dot" aria-hidden="true"></span>
                 <span id="update-time">Connecting…</span>
@@ -36,7 +37,7 @@
             <li class="list-group-item" data-layer-row="rail">
               <div class="form-check form-switch m-0">
                 <input class="form-check-input" type="checkbox" role="switch" id="layer-rail" data-layer-toggle="rail" checked />
-                <label class="form-check-label" for="layer-rail">Metro Rail</label>
+                <label class="form-check-label" for="layer-rail"><i class="mdi mdi-train layer-icon" aria-hidden="true"></i>Metro Rail</label>
               </div>
               <span class="layer-count" data-layer-count="rail">0 trains</span>
               <ul class="legend" id="rail-legend" aria-label="Rail lines"></ul>
@@ -44,7 +45,7 @@
             <li class="list-group-item" data-layer-row="bus">
               <div class="form-check form-switch m-0">
                 <input class="form-check-input" type="checkbox" role="switch" id="layer-bus" data-layer-toggle="bus" checked />
-                <label class="form-check-label" for="layer-bus">Metro Bus</label>
+                <label class="form-check-label" for="layer-bus"><i class="mdi mdi-bus layer-icon" aria-hidden="true"></i>Metro Bus</label>
               </div>
               <span class="layer-count" data-layer-count="bus">0 buses</span>
               <ul class="legend" id="bus-legend" aria-label="Bus service types"></ul>
@@ -52,7 +53,7 @@
             <li class="list-group-item" data-layer-row="bike">
               <div class="form-check form-switch m-0">
                 <input class="form-check-input" type="checkbox" role="switch" id="layer-bike" data-layer-toggle="bike" checked />
-                <label class="form-check-label" for="layer-bike">Bike Share</label>
+                <label class="form-check-label" for="layer-bike"><i class="mdi mdi-bike layer-icon" aria-hidden="true"></i>Bike Share</label>
               </div>
               <span class="layer-count" data-layer-count="bike">Loading…</span>
               <ul class="legend" aria-label="Bike availability">
@@ -64,7 +65,7 @@
             <li class="list-group-item" data-layer-row="stops">
               <div class="form-check form-switch m-0">
                 <input class="form-check-input" type="checkbox" role="switch" id="layer-stops" data-layer-toggle="stops" checked />
-                <label class="form-check-label" for="layer-stops">Stops</label>
+                <label class="form-check-label" for="layer-stops"><i class="mdi mdi-bus-stop layer-icon" aria-hidden="true"></i>Stops</label>
               </div>
               <span class="layer-count" data-layer-count="stops">Loading…</span>
               <ul class="legend" aria-label="Stop types">
@@ -84,6 +85,7 @@
     <script src="js/util.js"></script>
     <script src="js/feeds.js"></script>
     <script src="js/agencies.js"></script>
+    <script src="js/schedule.js"></script>
     <script src="js/stops.js"></script>
     <script src="js/swiftly.js"></script>
     <script src="js/vehicles.js"></script>
