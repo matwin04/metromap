@@ -57,16 +57,15 @@ const ANIMATE_MIN_ZOOM = 12; // below this, markers jump instead of gliding (che
 const RECONNECT_MS = 5000;
 const PING_MS = 30000;
 
-// Transitland REST API: realtime predictions for stop boards and the selected trip.
-// https://www.transit.land/documentation/rest-api/
-const TRANSITLAND_BASE = "https://transit.land/api/v2/rest";
-const TRANSITLAND_API_KEY = "WOo9vL8ECMWN76EcKjsNGfo8YgNZ7c2u";
-const TRANSITLAND_FEEDS = {
-  rail: "f-9q5-metro~losangeles~rail",
-  bus: "f-9q5-metro~losangeles"
-};
-const TRANSITLAND_REFRESH_MS = 30000; // only while a stop or vehicle panel is open
-const TRANSITLAND_WINDOW_S = 90 * 60; // how far ahead stop boards look
+// Swiftly realtime API: predictions for stop boards and the selected trip.
+// Agency keys: "lametro" (bus) and "lametro-rail".
+const SWIFTLY_BASE = "https://api.goswift.ly";
+const SWIFTLY_API_KEY = "a083dc68622b251fd4fa2a63e055c3c9";
+const SWIFTLY_AGENCIES = { rail: "lametro-rail", bus: "lametro" };
+const SWIFTLY_PROXY = "/api/swiftly"; // Vercel function, used only if the browser can't reach Swiftly (CORS)
+const SWIFTLY_REFRESH_MS = 30000; // only while a stop or vehicle panel is open
+const SWIFTLY_TRIP_STOPS = 8; // upcoming stops to ask predictions for on the selected trip
+const SWIFTLY_MAX_STOP_QUERIES = 6; // Swiftly stops queried for one map stop
 
 // Stop names + locations, built from Metro's static GTFS by scripts/build_stops.py.
 const STOPS_URL = "data/stops.json";
