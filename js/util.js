@@ -17,6 +17,15 @@ function formatClock(unixSeconds) {
   return new Date(unixSeconds * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+// GTFS clock times ("17:05:00", or past midnight as "25:10:00") to "5:05 PM".
+function formatGtfsTime(hms) {
+  const [h, m] = String(hms).split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return String(hms);
+  const d = new Date();
+  d.setHours(h % 24, m, 0, 0);
+  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
 function formatSpeed(metersPerSecond) {
   return metersPerSecond != null ? `${Math.round(metersPerSecond * MPS_TO_MPH)} mph` : "—";
 }

@@ -20,8 +20,9 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 }).addTo(map);
 
-// Bike stations sit under buses, which sit under trains.
+// Stops sit under bike stations, which sit under buses, which sit under trains.
 const layers = {
+  stops: L.layerGroup(),
   bike: L.layerGroup(),
   bus: L.layerGroup(),
   rail: L.layerGroup()
@@ -30,7 +31,8 @@ const layers = {
 const LAYERS = {
   rail: { start: () => startVehicles("rail"), stop: () => stopVehicles("rail") },
   bus: { start: () => startVehicles("bus"), stop: () => stopVehicles("bus") },
-  bike: { start: startBikes, stop: stopBikes }
+  bike: { start: startBikes, stop: stopBikes },
+  stops: { start: startStops, stop: stopStops }
 };
 
 // =========================
@@ -39,9 +41,9 @@ const LAYERS = {
 
 function loadLayerPrefs() {
   try {
-    return { rail: true, bus: true, bike: true, ...JSON.parse(localStorage.getItem(LAYERS_STORAGE_KEY)) };
+    return { rail: true, bus: true, bike: true, stops: true, ...JSON.parse(localStorage.getItem(LAYERS_STORAGE_KEY)) };
   } catch {
-    return { rail: true, bus: true, bike: true };
+    return { rail: true, bus: true, bike: true, stops: true };
   }
 }
 
@@ -99,17 +101,19 @@ function syncZoomClass() {
 }
 
 map.on("zoomend", syncZoomClass);
-map.on("moveend", syncAllBuses);
-
-map.on("click", () => {
-  if (selectedKey) closeTripPanel();
+map.on("moveend", () => {
+  syncAllBuses();
+  renderStops();
 });
 
+map.on("click", closePanel);
+
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && selectedKey) closeTripPanel();
+  if (e.key === "Escape") closePanel();
 });
 
 renderLegend();
+loadStops(); // stop names for the side panel, even with the Stops layer off
 syncZoomClass();
 
 const prefs = loadLayerPrefs();

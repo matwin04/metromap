@@ -229,6 +229,19 @@ body {
 .legend-dot.bike-empty {
   background: var(--bike-empty);
 }
+.legend-dot.stop-rail,
+.legend-dot.stop-bus {
+  width: 9px;
+  height: 9px;
+  background: #fff;
+  box-shadow: none;
+}
+.legend-dot.stop-rail {
+  border: 2px solid #1f2937;
+}
+.legend-dot.stop-bus {
+  border: 1.5px solid #6b7280;
+}
 
 .list-group-item.is-off .legend,
 .list-group-item.is-off .layer-count {
@@ -638,14 +651,177 @@ body {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--route, var(--accent)) 25%, transparent);
 }
 
-.tp-stop-id {
+.tp-stop-name {
   flex: 1;
-  font-family: var(--mono);
+  min-width: 0;
   font-size: 13px;
+  line-height: 1.25;
 }
 
-.tp-stop.is-next .tp-stop-id {
+.tp-stop-id {
+  font-family: var(--mono);
+}
+
+.tp-stop.is-next .tp-stop-name {
+  font-weight: 600;
+}
+
+.tp-stop.is-link {
+  cursor: pointer;
+}
+
+.tp-stop.is-link:hover .tp-stop-name {
+  text-decoration: underline;
+}
+
+.tp-to {
   font-weight: 500;
+  color: var(--text-muted);
+}
+
+.tp-section-title {
+  margin: 12px 16px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+}
+
+.tp-desc {
+  margin: 0 16px 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.tp-trip {
+  margin: 0;
+  padding: 0 16px;
+}
+
+.tp-trip > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+
+.tp-trip dt {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.tp-trip dd {
+  margin: 0;
+  min-width: 0;
+  text-align: right;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Stop arrivals board */
+
+.sp-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-weight: 700;
+  color: #fff;
+  background: #1f2937;
+}
+
+.sp-icon.bus {
+  border-radius: 8px;
+  background: #6b7280;
+}
+
+.sp-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 16px 4px;
+}
+
+.route-icon.sp-line {
+  width: 22px;
+  height: 22px;
+}
+
+.route-pill.sp-line {
+  font-size: 11px;
+}
+
+.sp-arrivals {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px 12px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.sp-arrival {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  color: inherit;
+}
+
+.sp-arrival:not(:disabled):hover {
+  background: #f3f4f6;
+}
+
+.sp-arrival:disabled {
+  opacity: 1;
+}
+
+.sp-badge {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.route-pill.sp-badge {
+  display: grid;
+  place-items: center;
+  width: auto;
+  min-width: 28px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.sp-arrival-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.sp-arrival-to {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sp-arrival-main small {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.tp-stop-time.is-skipped {
+  text-decoration: line-through;
+  color: var(--text-faint);
 }
 
 .tp-stop-time {
@@ -682,7 +858,7 @@ body {
   color: #1d4ed8;
 }
 
-.tp-stop.is-skipped .tp-stop-id,
+.tp-stop.is-skipped .tp-stop-name,
 .tp-stop.is-skipped .tp-stop-time {
   text-decoration: line-through;
   color: var(--text-faint);
