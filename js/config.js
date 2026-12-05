@@ -57,6 +57,12 @@ const ANIMATE_MIN_ZOOM = 12; // below this, markers jump instead of gliding (che
 const RECONNECT_MS = 5000;
 const PING_MS = 30000;
 
+// Stop names + locations, built from Metro's static GTFS by scripts/build_stops.py.
+const STOPS_URL = "data/stops.json";
+const STOP_ZOOM = 15; // bus stops appear at or above this zoom (rail stations always)
+const MAX_STOP_ROUTES = 12; // bus routes to listen to for one stop's arrivals
+const MAX_ARRIVALS = 15;
+
 const LABEL_ZOOM = 12; // bus route numbers at or above this zoom (dots below)
 const DETAIL_ZOOM = 14; // larger train markers + bike counts at or above this zoom
 const LAYERS_STORAGE_KEY = "metromap.layers";
