@@ -341,7 +341,7 @@ function delayStatus(mode, trip, stops) {
 
 function stopRow(mode, s, i, now) {
   const skipped = s.relationship === "SKIPPED";
-  const stop = findStop(mode, s.stopId);
+  const stop = placeFor(mode, s);
   const name = stop?.name || s.name;
   let delay = "";
   if (s.delay != null && Math.abs(s.delay) >= 60) {
@@ -349,7 +349,7 @@ function stopRow(mode, s, i, now) {
     delay = `<span class="tp-stop-delay ${s.delay > 0 ? "late" : "early"}">${s.delay > 0 ? "+" : "−"}${m} min</span>`;
   }
   return `
-    <li class="tp-stop${i === 0 ? " is-next" : ""}${skipped ? " is-skipped" : ""}${stop ? " is-link" : ""}" data-stop="${esc(s.stopId)}">
+    <li class="tp-stop${i === 0 ? " is-next" : ""}${skipped ? " is-skipped" : ""}${stop ? ` is-link" data-lat="${stop.lat}" data-lon="${stop.lon}` : ""}">
       <span class="tp-dot"></span>
       <span class="tp-stop-name">${name ? esc(name) : `<span class="tp-stop-id">${esc(s.stopId)}</span>`}</span>
       <span class="tp-stop-time">
@@ -377,10 +377,11 @@ function renderTripPanel(resetScroll = false) {
 
   const now = Date.now() / 1000;
   const stops = pred.stops.filter((s) => s.time >= now - 30);
-  const status =
-    pred.source === "schedule"
-      ? { cls: "unknown", label: "Scheduled times", detail: "No realtime prediction for this trip" }
-      : delayStatus(mode, pred.tu || (hasTrip ? tu : null), stops);
+  // Swiftly predicts times but not delay; Metro's trip update has the delay.
+  const delayTrip = pred.tu || (hasTrip ? tu : null);
+  const delayStops = pred.source === "swiftly" && delayTrip ? delayTrip.stops.filter((s) => s.time >= now - 30) : stops;
+  const status = delayStatus(mode, delayTrip, delayStops);
+  if (status.cls === "unknown" && pred.source === "swiftly") Object.assign(status, { label: "Live predictions", detail: "" });
   const updated = vehicle.timestamp ? formatClock(vehicle.timestamp) : "—";
 
   // Current trip: where it's headed and when it started, from the trip update or the position report.
@@ -396,16 +397,15 @@ function renderTripPanel(resetScroll = false) {
     ["Trip", tripId ? esc(tripId) : "—"],
     ...(total ? [["Progress", `${passed} of ${total} stops done`]] : []),
     ["Started", startTime ? esc(formatGtfsTime(startTime)) : "—"],
-    ["Next stop", nextStop ? `${esc(findStop(mode, nextStop.stopId)?.name || nextStop.name || stopName(mode, nextStop.stopId))} · ${formatMinutes(nextStop.time, now)}` : "—"]
+    ["Next stop", nextStop ? `${esc(placeFor(mode, nextStop)?.name || stopName(mode, nextStop.stopId))} · ${formatMinutes(nextStop.time, now)}` : "—"]
   ];
 
   const list = stops.length
     ? `<ol class="tp-stops">${stops.map((s, i) => stopRow(mode, s, i, now)).join("")}</ol>`
     : `<p class="tp-empty">${pred.source === "loading" ? "Loading predictions…" : pred.source === "none" ? "No predictions for this trip yet." : "No upcoming stops reported."}</p>`;
   const sourceNote = {
-    transitland: "Predictions from Transitland",
-    metro: "Predictions from Metro's live feed",
-    schedule: "Scheduled times from Transitland"
+    swiftly: "Predictions from Swiftly",
+    metro: "Predictions from Metro's live feed"
   }[pred.source];
 
   // keep the list's scroll position across live re-renders
@@ -445,7 +445,7 @@ function renderTripPanel(resetScroll = false) {
 
   panel.hidden = false;
   panel.querySelector(".tp-close").addEventListener("click", () => closeTripPanel());
-  panel.querySelectorAll(".tp-stop.is-link").forEach((el) => el.addEventListener("click", () => panToStop(mode, el.dataset.stop)));
+  panel.querySelectorAll(".tp-stop.is-link").forEach((el) => el.addEventListener("click", () => panTo(Number(el.dataset.lat), Number(el.dataset.lon))));
 
   const listEl = panel.querySelector(".tp-stops");
   if (listEl) listEl.scrollTop = prevScroll;

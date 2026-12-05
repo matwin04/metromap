@@ -181,6 +181,30 @@ function restyleStop(sel) {
 
 let tripStopIds = "";
 
+// Where a predicted stop is on our map. Swiftly's stop ids can differ from GTFS, so
+// those carry their own location, which is matched to the nearest map stop.
+const placeCache = new Map();
+function placeFor(mode, s) {
+  const stop = findStop(mode, s.stopId);
+  if (stop) return stop;
+  if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon)) return null;
+  const cacheKey = `${mode}:${s.stopId}`;
+  if (!placeCache.has(cacheKey)) {
+    const here = L.latLng(s.lat, s.lon);
+    let best = null;
+    let bestDist = mode === "rail" ? 250 : 60;
+    for (const id in stopIndex[mode]) {
+      const c = stopIndex[mode][id];
+      if (Math.abs(c.lat - s.lat) > 0.003 || Math.abs(c.lon - s.lon) > 0.003) continue;
+      const d = here.distanceTo([c.lat, c.lon]);
+      if (d < bestDist) [best, bestDist] = [c, d];
+    }
+    if (stopIndex.loaded) placeCache.set(cacheKey, best);
+    if (!best) return { mode, id: null, name: s.name, lat: s.lat, lon: s.lon };
+  }
+  return placeCache.get(cacheKey) || { mode, id: null, name: s.name, lat: s.lat, lon: s.lon };
+}
+
 function drawTripStops(mode, stops, color) {
   const ids = stops.map((s) => s.stopId).join(",");
   if (ids === tripStopIds && tripStopLayer.getLayers().length) return;
@@ -188,7 +212,7 @@ function drawTripStops(mode, stops, color) {
   tripStopIds = ids;
 
   stops.forEach((s, i) => {
-    const stop = findStop(mode, s.stopId);
+    const stop = placeFor(mode, s);
     if (!stop) return;
     L.circleMarker([stop.lat, stop.lon], {
       renderer: stopRenderer,
@@ -203,7 +227,7 @@ function drawTripStops(mode, stops, color) {
         direction: "top",
         offset: [0, -6]
       })
-      .on("click", () => selectStop(stop.mode, stop.id))
+      .on("click", () => stop.id && selectStop(stop.mode, stop.id))
       .addTo(tripStopLayer);
   });
   if (!map.hasLayer(tripStopLayer)) tripStopLayer.addTo(map);
@@ -214,10 +238,9 @@ function clearTripStops() {
   tripStopIds = "";
 }
 
-function panToStop(mode, stopId) {
-  const stop = findStop(mode, stopId);
-  if (!stop) return;
-  map.flyTo([stop.lat, stop.lon], Math.max(map.getZoom(), 15), { duration: 0.6 });
+function panTo(lat, lon) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+  map.flyTo([lat, lon], Math.max(map.getZoom(), 15), { duration: 0.6 });
 }
 
 // =========================
@@ -270,7 +293,7 @@ function stopArrivals(stop, now) {
 function arrivalRow(a, now) {
   const skipped = a.stop.relationship === "SKIPPED";
   const onMap = a.key && vehicles[a.key];
-  const vehicle = a.vehicleId ? ` · ${a.key.startsWith("rail:") ? "Car" : "Bus"} ${esc(a.vehicleId)}` : "";
+  const vehicle = a.vehicleId ? ` · ${a.route.type === "Metro Rail" ? "Car" : "Bus"} ${esc(a.vehicleId)}` : "";
   const when = a.realtime === false ? " · Scheduled" : delayText(a.stop.delay);
   return `
     <li>
@@ -305,10 +328,10 @@ function renderStopPanel(resetScroll = false) {
     ? ""
     : source === "loading"
       ? "Loading predictions…"
-      : source === "transitland"
-        ? "No departures in the next 90 minutes."
+      : source === "swiftly"
+        ? "No arrivals predicted right now."
         : "No arrivals reported yet. Predictions appear as vehicles report in.";
-  const sourceNote = { transitland: "Predictions from Transitland", metro: "Transitland unavailable · Metro live feed" }[source] || "";
+  const sourceNote = { swiftly: "Predictions from Swiftly", metro: "Swiftly unavailable · Metro live feed" }[source] || "";
 
   const badges =
     stop.mode === "rail"
