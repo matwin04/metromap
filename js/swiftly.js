@@ -228,8 +228,10 @@ function findVehicleByTrip(mode, tripId) {
   return Object.keys(vehicles).find((k) => vehicles[k].mode === mode && String(vehicles[k].data.vehicle?.trip?.tripId) === tripId) || null;
 }
 
-// Rows for the open stop board: Swiftly when it answered, else Metro's WebSocket trip updates.
+// Rows for the open stop board: Swiftly when it answered, else Metro's WebSocket trip
+// updates. GTFS-realtime agencies use their own trip updates.
 function stopBoardRows(stop, now) {
+  if (isRtMode(stop.mode)) return { source: rtTripsLoaded[stop.mode] ? "feed" : "loading", rows: stopArrivals(stop, now) };
   const board = swBoards[`${stop.mode}:${stop.id}`];
   if (board?.rows && !board.error) {
     return {
@@ -312,6 +314,11 @@ async function fetchTripPrediction(key) {
 // else Metro's WebSocket trip update.
 function tripPrediction(vehicle) {
   const tripId = vehicle.data.vehicle?.trip?.tripId;
+  if (isRtMode(vehicle.mode)) {
+    const tu = tripUpdates[vehicle.key];
+    if (tu?.stops.length && (!tripId || String(tu.tripId) === String(tripId))) return { source: "feed", tu, stops: tu.stops, all: null };
+    return { source: rtTripsLoaded[vehicle.mode] ? "none" : "loading", stops: [] };
+  }
   const sw = swTrips[vehicle.key];
   const swOk = sw && !sw.error && (!tripId || sw.tripId === String(tripId));
   const tu = tripUpdates[vehicle.key];
@@ -327,6 +334,8 @@ function tripPrediction(vehicle) {
 // =========================
 
 function refreshPredictions() {
+  const mode = selectedKey ? vehicles[selectedKey]?.mode : selectedStop?.mode;
+  if (isRtMode(mode)) return refreshRtTrips(mode); // no Swiftly for these: the agency's own trip updates
   if (selectedKey) fetchTripPrediction(selectedKey);
   else if (selectedStop) {
     const stop = findStop(selectedStop.mode, selectedStop.id);
@@ -336,6 +345,7 @@ function refreshPredictions() {
 
 function startPredictions() {
   clearInterval(swTimer);
+  for (const mode of RT_MODES) rtTripsLoaded[mode] = false;
   refreshPredictions();
   swTimer = setInterval(refreshPredictions, SWIFTLY_REFRESH_MS);
 }

@@ -17,7 +17,7 @@
 
   <body>
     <main id="app">
-      <section id="map" aria-label="Map of live Metro trains, buses, stops and bike share stations"></section>
+      <section id="map" aria-label="Map of live Metro trains, Metro, Foothill Transit and OC Bus buses, stops and bike share stations"></section>
 
       <header class="card app-panel" id="header">
         <div class="card-body">
@@ -36,7 +36,7 @@
             <li class="list-group-item" data-layer-row="rail">
               <div class="form-check form-switch m-0">
                 <input class="form-check-input" type="checkbox" role="switch" id="layer-rail" data-layer-toggle="rail" checked />
-                <label class="form-check-label" for="layer-rail">Rail</label>
+                <label class="form-check-label" for="layer-rail">Metro Rail</label>
               </div>
               <span class="layer-count" data-layer-count="rail">0 trains</span>
               <ul class="legend" id="rail-legend" aria-label="Rail lines"></ul>
@@ -44,7 +44,7 @@
             <li class="list-group-item" data-layer-row="bus">
               <div class="form-check form-switch m-0">
                 <input class="form-check-input" type="checkbox" role="switch" id="layer-bus" data-layer-toggle="bus" checked />
-                <label class="form-check-label" for="layer-bus">Bus</label>
+                <label class="form-check-label" for="layer-bus">Metro Bus</label>
               </div>
               <span class="layer-count" data-layer-count="bus">0 buses</span>
               <ul class="legend" id="bus-legend" aria-label="Bus service types"></ul>
@@ -83,6 +83,7 @@
     <script src="js/config.js"></script>
     <script src="js/util.js"></script>
     <script src="js/feeds.js"></script>
+    <script src="js/agencies.js"></script>
     <script src="js/stops.js"></script>
     <script src="js/swiftly.js"></script>
     <script src="js/vehicles.js"></script>

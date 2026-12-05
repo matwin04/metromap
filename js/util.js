@@ -39,9 +39,15 @@ function formatCount(n) {
   return Number(n || 0).toLocaleString();
 }
 
+// Inline style for a route's colours (CSS uses --route, and --route-text when the
+// agency gives a text colour).
+function routeStyle(route) {
+  return `--route:${esc(route.color)}${route.text ? `;--route-text:${esc(route.text)}` : ""}`;
+}
+
 // Route badge: the official line icon when there is one, otherwise a coloured pill.
 function routeBadge(route, cls = "") {
   return route.icon
     ? `<img class="route-icon ${cls}" src="${esc(route.icon)}" alt="${esc(route.name)}">`
-    : `<span class="badge route-pill ${cls}" style="--route:${esc(route.color)}">${esc(route.badge)}</span>`;
+    : `<span class="badge route-pill ${cls}" style="${routeStyle(route)}">${esc(route.badge)}</span>`;
 }

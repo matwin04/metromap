@@ -252,7 +252,7 @@ body {
   --bs-badge-padding-x: 0.45em;
   --bs-badge-font-size: 0.72em;
   background: var(--route, var(--accent));
-  color: #fff;
+  color: var(--route-text, #fff);
 }
 
 /* =========================
@@ -309,7 +309,7 @@ body {
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
-  color: #fff;
+  color: var(--route-text, #fff);
   background: var(--route, var(--accent));
   border: 1.5px solid #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
