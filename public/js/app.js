@@ -13,7 +13,8 @@ const map = L.map("map", {
 L.control.zoom({ position: "bottomright" }).addTo(map);
 
 // OpenStreetMap's own tiles: open data, no API key. main.css tones them down so
-// the coloured markers stand out.
+// the coloured markers stand out, and inverts them for the dark theme (same
+// tiles, so dark mode needs no key either).
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
   className: "basemap",
@@ -83,6 +84,14 @@ function markLive() {
 
 // The other agencies, in a collapsible group after Metro's bus row: one compact
 // toggle each, with its bus count.
+
+// The agency's Wikimedia Commons logo, or a bus icon in its colour. A logo that
+// fails to load swaps itself for the icon.
+function agencyIcon(a) {
+  const fallback = `<i class="mdi mdi-bus layer-icon" style="color:${esc(a.color)}" aria-hidden="true"></i>`;
+  if (!a.logo) return fallback;
+  return `<img class="agency-logo" src="${esc(logoUrl(a.logo, 40))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback="${esc(fallback)}" onerror="this.outerHTML=this.dataset.fallback">`;
+}
 function renderAgencyRows() {
   const rows = RT_MODES.map((mode) => {
     const a = GTFS_RT_AGENCIES[mode];
@@ -91,7 +100,7 @@ function renderAgencyRows() {
         <div class="form-check form-switch m-0 min-w-0">
           <input class="form-check-input" type="checkbox" role="switch" id="layer-${esc(mode)}" data-layer-toggle="${esc(mode)}" checked />
           <label class="form-check-label text-truncate" for="layer-${esc(mode)}" title="${esc(a.name)}">
-            <i class="mdi mdi-bus layer-icon" style="color:${esc(a.color)}" aria-hidden="true"></i>${esc(a.short || a.name)}
+            ${agencyIcon(a)}${esc(a.short || a.name)}
           </label>
         </div>
         <span class="layer-count" data-layer-count="${esc(mode)}">Loading…</span>

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Build data/stops.json from LA Metro's static GTFS feeds.
+"""Build public/data/stops.json from LA Metro's static GTFS feeds.
 
-The site has no build step: data/stops.json is committed. Re-run this when Metro
+The site has no build step: public/data/stops.json is committed. Re-run this when Metro
 publishes a new schedule (stop names, new stops, new routes):
 
     python3 scripts/build_stops.py
 
-It downloads the bus and rail GTFS zips from Metro's GitLab, then writes:
+It downloads the bus and rail GTFS zips from Metro's GitLab (the URLs are
+metro.static in public/data/agencies.json), then writes:
 
   rail.stations  [station_id, name, lat, lon, [route codes]]
   rail.platforms {platform_stop_id: station_id}   (realtime stop ids are platforms)
@@ -28,11 +29,9 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-FEEDS = {
-    "bus": "https://gitlab.com/LACMTA/gtfs_bus/-/raw/master/gtfs_bus.zip",
-    "rail": "https://gitlab.com/LACMTA/gtfs_rail/-/raw/master/gtfs_rail.zip",
-}
-OUT = Path(__file__).resolve().parent.parent / "data" / "stops.json"
+DATA = Path(__file__).resolve().parent.parent / "public" / "data"
+FEEDS = json.loads((DATA / "agencies.json").read_text())["agencies"]["metro"]["static"]
+OUT = DATA / "stops.json"
 
 
 def rows(zf, name):
