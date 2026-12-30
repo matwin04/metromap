@@ -111,7 +111,7 @@
       "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/Foothill_Transit_Logo.svg",
       "realtime": {
         "vehicles": "https://foothill_3rdparty.rideralerts.com/myStop/GTFS-Realtime.ashx?&Type=VehiclePosition",
-        "trips": "https://foothill_3rdparty.rideralerts.com/myStop/GTFS-Realtime.ashx?Type=TripUpdates",
+        "trips": "https://foothill_3rdparty.rideralerts.com/myStop/GTFS-Realtime.ashx?Type=TripUpdate",
         "alerts": "https://foothill_3rdparty.rideralerts.com/myStop/GTFS-Realtime.ashx?Type=Alerts"
       },
       "static": [
