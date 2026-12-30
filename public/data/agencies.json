@@ -123,7 +123,7 @@
     },
     "octa": {
       "type": "gtfs-rt",
-      "predictions": "swiftly",
+      "predictions": "gtfs-rt",
       "name": "OC Bus",
       "routeWord": "Route",
       "color": "#0075BF",
