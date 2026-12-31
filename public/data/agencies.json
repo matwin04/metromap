@@ -115,8 +115,7 @@
         "alerts": "https://foothill_3rdparty.rideralerts.com/myStop/GTFS-Realtime.ashx?Type=Alerts"
       },
       "static": [
-        "https://foothilltransit.rideralerts.com/myStop/GTFS-Zip.ashx",
-        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-foothill-transit-gtfs-101.zip?alt=media"
+        "https://foothilltransit.rideralerts.com/myStop/GTFS-Zip.ashx"
       ]
     },
     "octa": {
@@ -201,8 +200,8 @@
       "website": "https://ridelbt.com",
       "logo": null,
       "realtime": {
-        "vehicles": "https://lbtgtfs.lbtransit.com/TMGTFSRealTimeWebService/Vehicle/VehiclePositions.pb",
-        "trips": "https://lbtgtfs.lbtransit.com/TMGTFSRealTimeWebService/TripUpdate/TripUpdates.pb",
+        "vehicles": "https://gtfs-rt.lbt.vontascloud.com/TMGTFSRealTimeWebService/Vehicle/VehiclePositions.pb",
+        "trips": "https://gtfs-rt.lbt.vontascloud.com/TMGTFSRealTimeWebService/TripUpdate/TripUpdates.pb",
         "alerts": "https://lbtgtfs.lbtransit.com/TMGTFSRealTimeWebService/Alert/Alerts.pb"
       },
       "static": [
@@ -243,24 +242,6 @@
       },
       "static": [
         "https://www.avta.com/userfiles/files/AVTA_GTFS.zip"
-      ]
-    },
-    "burbank": {
-      "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
-      "name": "BurbankBus",
-      "routeWord": "Route",
-      "color": "#4B8B3B",
-      "website": "https://rideburbankbus.com",
-      "logo": null,
-      "realtime": {
-        "vehicles": "https://rideburbankbus.com/gtfs-rt/vehiclepositions",
-        "trips": "https://rideburbankbus.com/gtfs-rt/tripupdates",
-        "alerts": "https://rideburbankbus.com/gtfs-rt/alerts"
-      },
-      "static": [
-        "https://rideburbankbus.com/gtfs",
-        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-burbankbus-gtfs-2149.zip?alt=media"
       ]
     },
     "montebello": {
