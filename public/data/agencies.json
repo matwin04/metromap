@@ -194,8 +194,10 @@
       "type":"gtfs-rt",
       "predictions":"gtfs-rt",
       "name":"Culver City Bus",
+      "color":"#025e00",
       "realtime":{
-        "vehicles":"https://nextccbus.org/gtfsrt/vehicles"
+        "vehicles":"https://nextccbus.org/gtfsrt/vehicles",
+        "trips":"https://nextccbus.org/gtfsrt/trips"
       },
       "static":[
         "https://web.culvercity.org/gtfs/gtfsexport.zip"
