@@ -190,6 +190,17 @@
         "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-big-blue-bus-gtfs-37.zip?alt=media"
       ]
     },
+    "culvercity":{
+      "type":"gtfs-rt",
+      "predictions":"gtfs-rt",
+      "name":"Culver City Bus",
+      "realtime":{
+        "vehicles":"https://nextccbus.org/gtfsrt/vehicles"
+      },
+      "static":[
+        "https://web.culvercity.org/gtfs/gtfsexport.zip"
+      ]
+    },
     "longbeach": {
       "type": "gtfs-rt",
       "predictions": "gtfs-rt",
