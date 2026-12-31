@@ -117,9 +117,7 @@
       "static": [
         "https://foothilltransit.rideralerts.com/myStop/GTFS-Zip.ashx",
         "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-foothill-transit-gtfs-101.zip?alt=media"
-      ],
-      "tripIdSuffix": "-v\\d+-a\\d+$",
-      "routeIdPrefix": "^[12]0*(?=\\d)"
+      ]
     },
     "octa": {
       "type": "gtfs-rt",
@@ -185,12 +183,12 @@
       "website": "https://www.bigbluebus.com",
       "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/Big_Blue_Bus_Logo.svg",
       "realtime": {
-        "vehicles": "http://gtfs.bigbluebus.com/vehiclepositions.bin",
-        "trips": "http://gtfs.bigbluebus.com/tripupdates.bin",
-        "alerts": "http://gtfs.bigbluebus.com/alerts.bin"
+        "vehicles": "https://gtfs.bigbluebus.com/vehiclepositions.bin",
+        "trips": "https://gtfs.bigbluebus.com/tripupdates.bin",
+        "alerts": "https://gtfs.bigbluebus.com/alerts.bin"
       },
       "static": [
-        "http://gtfs.bigbluebus.com/current.zip",
+        "https://gtfs.bigbluebus.com/current.zip",
         "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-big-blue-bus-gtfs-37.zip?alt=media"
       ]
     },
@@ -208,8 +206,8 @@
         "alerts": "https://lbtgtfs.lbtransit.com/TMGTFSRealTimeWebService/Alert/Alerts.pb"
       },
       "static": [
-        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-long-beach-transit-lbt-gtfs-1198.zip?alt=media"
-      ]
+        "https://drive.google.com/uc?export=download&id=1869EVa1z6m_iD6QmvRXyTHtYiaSUBROl"
+        ]
     },
     "santaclarita": {
       "type": "gtfs-rt",
