@@ -181,7 +181,7 @@
       "website": "https://www.bigbluebus.com",
       "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/Big_Blue_Bus_Logo.svg",
       "realtime": {
-        "vehicles": "https://gtfs.bigbluebus.com/vehiclepositions.bin",
+        "vehicles": "https://cleverapi.bigbluebus.com/gtfsrt/vehicles",
         "trips": "https://gtfs.bigbluebus.com/tripupdates.bin",
         "alerts": "https://gtfs.bigbluebus.com/alerts.bin"
       },
