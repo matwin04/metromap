@@ -2,7 +2,7 @@
   "$comment": "Every agency on the map. Read by the server (server/agencies.js) and the browser (public/js/boot.js); scripts/build_stops.py reads metro.static. type: metro (LA Metro WebSockets + Swiftly), gtfs-rt (decoded by the server at /api/gtfsrt/{id}/…), gbfs (bike share). logo: Wikimedia Commons file, null when Commons has none. predictions: where stop boards and trip panels get predicted times, swiftly (api.goswift.ly, agency key in swiftly; the agency's own trip updates and timetable are the fallback) or gtfs-rt (the agency's own trip updates). color: used where the GTFS has no route colour. tripIdSuffix / routeIdPrefix: regexes stripped from realtime trip / route ids.",
   "agencies": {
     "metro": {
-      "type": "metro",
+      "type": "gtfs",
       "name": "LA Metro",
       "website": "https://www.metro.net",
       "color": "#E16710",
@@ -311,6 +311,7 @@
     "metrolink":{
       "type":"gtfs-rt",
       "predictions":"gtfs-rt",
+      "name":"metrolink",
       "realtime":{
         "vehicles":"https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metrolinktrains~rt&feed_type=vehicle",
         "trips":"https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metrolinktrains~rt&feed_type=trip"
