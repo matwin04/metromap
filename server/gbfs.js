@@ -91,6 +91,14 @@ function ride(v, type) {
 
 const placed = (x) => Number.isFinite(x.lat) && Number.isFinite(x.lon);
 
+// Without vehicles nowhere near the rest: Veo's Los Angeles feed has one in Shenzhen.
+const NEARBY_DEGREES = 2; // about 200 km
+function nearby(vehicles) {
+  const middle = (key) => vehicles.map((v) => v[key]).sort((a, b) => a - b)[Math.floor(vehicles.length / 2)];
+  const [lat, lon] = [middle("lat"), middle("lon")];
+  return vehicles.filter((v) => Math.abs(v.lat - lat) < NEARBY_DEGREES && Math.abs(v.lon - lon) < NEARBY_DEGREES);
+}
+
 async function systemStations(id, urls) {
   if (!urls.station_information || !urls.station_status) return [];
   const list = async (url) => (await getJson(url)).data?.stations || [];
@@ -115,7 +123,7 @@ async function systemRides(id, urls) {
     .filter((v) => placed(v) && !v.station_id && !v.is_reserved && !v.is_disabled)
     .map((v) => ride(v, byId.get(String(v.vehicle_type_id))))
     .filter((v) => v.kind);
-  return { vehicles, updated: seconds(status.last_updated) };
+  return { vehicles: nearby(vehicles), updated: seconds(status.last_updated) };
 }
 
 // A system's stations with live bike and dock counts, and its bikes and scooters parked
