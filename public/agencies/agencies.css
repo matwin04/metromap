@@ -1,0 +1,477 @@
+/* Agency pages: /agencies and /agencies/{id}/…. On top of css/main.css (tokens, route
+   badges) and feeds/feeds.css (page frame, cards, status badges). */
+
+.agencies-page main {
+  max-width: 960px;
+}
+.agencies-page a {
+  text-underline-offset: 2px;
+}
+.agencies-page h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.agencies-page h3 {
+  margin: 24px 0 10px;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.agencies-page .nav-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+}
+
+.crumbs {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.count,
+.empty,
+.loading {
+  color: var(--text-muted);
+}
+.count {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+}
+.empty {
+  padding: 16px 0;
+}
+.notice {
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--status-late-bg);
+  color: var(--status-late-fg);
+}
+.feed-badge.early {
+  background: var(--status-early-bg);
+  color: var(--status-early-fg);
+}
+
+/* Logos sit on white, so they read in dark mode too. The icon shows when there's no logo. */
+.agency-tile {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 104px;
+  height: 60px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--route);
+  color: #fff;
+  font-size: 30px;
+}
+.agency-tile img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  background: #fff;
+  object-fit: contain;
+}
+.agency-head {
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.agency-head .website {
+  font-size: 0.9rem;
+}
+.agency-head .website .mdi {
+  margin-left: 4px;
+}
+
+.agency-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agency-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+.agency-card:hover,
+a.row-link:hover,
+.tiles a:hover {
+  background: var(--subtle);
+}
+
+/* =========================
+   OVERVIEW
+========================= */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.tiles a,
+.tiles div {
+  display: block;
+  height: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.tiles strong {
+  display: block;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.small-map {
+  height: 340px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--subtle);
+  font-family: inherit;
+  isolation: isolate; /* Leaflet's z-indexes stay inside */
+}
+.small-map.short {
+  height: 200px;
+}
+
+/* =========================
+   LISTS
+========================= */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.filters > * {
+  flex: 1 1 240px;
+  width: auto;
+  min-width: 0;
+}
+.agencies-page .form-switch {
+  margin-bottom: 12px;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  list-style: none;
+}
+.rows li + li {
+  border-top: 1px solid var(--border);
+}
+.row-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  color: inherit;
+  text-decoration: none;
+}
+.row-badge {
+  flex: none;
+  width: 64px;
+}
+.row-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+a.row-main:hover {
+  text-decoration: underline;
+}
+.row-main strong {
+  font-weight: 600;
+}
+.row-main span,
+.row-side {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+.row-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+.row-side .feed-badge {
+  align-self: flex-end;
+}
+.row-link.off .row-main {
+  text-decoration: line-through;
+}
+.due {
+  color: var(--bs-body-color);
+  font-size: 1rem;
+}
+.more {
+  margin-top: 12px;
+}
+
+.badges {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 4px;
+}
+.row-side.badges {
+  justify-content: flex-end;
+  max-width: 50%;
+}
+.badge-link {
+  text-decoration: none;
+  display: inline-flex;
+  max-width: 100%;
+}
+.route-icon.ex-badge {
+  width: 28px;
+  height: 28px;
+}
+.route-pill.ex-badge {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+}
+
+.item-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 14px;
+}
+.item-head p {
+  margin: 0;
+  color: var(--text-muted);
+}
+.item-head .ex-badge {
+  max-width: 160px;
+}
+.item-head .route-icon {
+  width: 40px;
+  height: 40px;
+}
+.ways {
+  display: flex;
+  max-width: max-content;
+  margin-bottom: 12px;
+}
+
+/* Stops down a line */
+.line-stops {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.line-stops li {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0 7px 28px;
+}
+.line-stops li::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 7px;
+  width: 4px;
+  background: var(--route);
+  content: "";
+}
+.line-stops li:first-child::before {
+  top: 50%;
+}
+.line-stops li:last-child::before {
+  bottom: 50%;
+}
+.line-stops li::after {
+  position: absolute;
+  top: calc(50% - 7px);
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--route);
+  border-radius: 50%;
+  background: var(--surface);
+  content: "";
+}
+.line-stops a {
+  color: inherit;
+  text-decoration: none;
+}
+.line-stops a:hover {
+  text-decoration: underline;
+}
+.line-stops span {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.line-stops s {
+  color: var(--text-muted);
+}
+.line-stops .done {
+  color: var(--text-muted);
+}
+.line-stops .done strong {
+  font-weight: 400;
+}
+.line-stops .next {
+  font-weight: 700;
+}
+.line-stops .next::after {
+  background: var(--route);
+}
+.line-stops .off {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+/* =========================
+   TIMETABLE
+========================= */
+
+.days {
+  display: grid;
+  grid-auto-columns: minmax(104px, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+}
+.days button {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-align: left;
+  white-space: nowrap;
+}
+.days button strong {
+  display: block;
+  color: var(--bs-body-color);
+  font-size: 0.95rem;
+}
+.days button[aria-pressed="true"] {
+  border-color: var(--bs-body-color);
+  background: var(--subtle);
+}
+
+.timetable {
+  max-height: 75vh;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.timetable table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.timetable th,
+.timetable td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+.timetable th {
+  background: var(--surface);
+}
+.timetable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.timetable th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 220px;
+  min-width: 220px;
+  max-width: 220px;
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+  font-weight: 500;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.timetable thead th:first-child {
+  z-index: 2;
+}
+.timetable tbody a {
+  color: inherit;
+  text-decoration: none;
+}
+.timetable tbody a:hover {
+  text-decoration: underline;
+}
+.timetable .past {
+  color: var(--text-muted);
+}
+
+.alert-body {
+  white-space: pre-line;
+}
+.alert-card p {
+  margin: 6px 0;
+}
+
+@media (max-width: 560px) {
+  .agency-tile {
+    width: 76px;
+    height: 48px;
+  }
+  .row-badge {
+    width: 48px;
+  }
+  .row-side {
+    max-width: 38%;
+  }
+  .timetable th:first-child {
+    width: 140px;
+    min-width: 140px;
+    max-width: 140px;
+  }
+  .small-map {
+    height: 260px;
+  }
+}

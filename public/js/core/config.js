@@ -39,10 +39,7 @@ const STATIC_API = "/api/static";
 const GTFS_RT_REFRESH_MS = 15000; // vehicle positions; trip updates refresh with predictions, only while a panel is open
 const SCHEDULE_MINUTES = 90; // scheduled departures shown on a stop board
 
-// Metro Bike Share GBFS feed (https://bikeshare.metro.net/about/data)
-const GBFS_BASE = AGENCY_DATA.bikeshare.gbfs;
-const BIKE_STATUS_REFRESH_MS = 60000; // live bike / dock counts
-const BIKE_INFO_REFRESH_MS = 60 * 60000; // station names + locations rarely change
+const BIKE_REFRESH_MS = 60000; // live bike / dock counts (the systems are in data/bikeshare.json)
 
 const STALE_SECONDS = 120; // ignore positions older than this
 const REMOVE_AFTER_MS = 3 * 60000; // drop vehicles / trip updates not heard from in this long
@@ -63,5 +60,3 @@ const LAYERS_STORAGE_KEY = "metromap.layers";
 const KINDS_STORAGE_KEY = "metromap.modes"; // the mode filter
 const AGENCIES_OPEN_KEY = "metromap.agenciesOpen";
 const THEME_STORAGE_KEY = "metromap.theme"; // "light" | "dark", unset follows the system
-
-const MPS_TO_MPH = 2.23694;

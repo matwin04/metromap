@@ -1,8 +1,8 @@
 // =========================
 // BOOT
-// Loads data/agencies.json (every agency's name, colours, logo and feed URLs,
-// shared with the server), then the app's scripts in order. Everything after
-// this reads the agencies from AGENCY_DATA (see core/config.js).
+// Loads data/agencies.json (every agency's name, colours, logo and feed URLs) and
+// data/bikeshare.json (the same for bike share), both shared with the server, then the app's scripts in order. Everything after
+// this reads them from AGENCY_DATA and BIKE_SYSTEMS (see core/config.js).
 // =========================
 
 const SCRIPTS = [
@@ -20,12 +20,19 @@ const SCRIPTS = [
 ];
 
 let AGENCY_DATA = {};
+let BIKE_SYSTEMS = {};
+
+async function loadData(file) {
+  const res = await fetch(`/public/data/${file}`);
+  if (!res.ok) throw new Error(`data/${file}: HTTP ${res.status}`);
+  return res.json();
+}
 
 (async () => {
   try {
-    const res = await fetch("/public/data/agencies.json");
-    if (!res.ok) throw new Error(`data/agencies.json: HTTP ${res.status}`);
-    AGENCY_DATA = (await res.json()).agencies;
+    const [agencies, bikeshare] = await Promise.all([loadData("agencies.json"), loadData("bikeshare.json")]);
+    AGENCY_DATA = agencies.agencies;
+    BIKE_SYSTEMS = bikeshare.systems;
   } catch (err) {
     console.error(err);
     document.getElementById("update-time").textContent = "Couldn't load the agency list";

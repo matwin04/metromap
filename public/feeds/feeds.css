@@ -114,3 +114,25 @@ html:has(.feeds-page),
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Each agency's name leads to its own pages. */
+.feed-agency {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.feed-agency:hover {
+  text-decoration: underline;
+}
+.feed-logo {
+  flex: none;
+  width: 48px;
+  height: 28px;
+  padding: 2px 4px;
+  border-radius: 5px;
+  background: #fff;
+  object-fit: contain;
+}

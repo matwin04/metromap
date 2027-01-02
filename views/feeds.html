@@ -13,12 +13,7 @@
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Change theme"></button>
       </header>
 
-      <nav class="nav nav-tabs" aria-label="Feed checks">
-        {{#each tabs}}
-        <a class="nav-link{{#if active}} active{{/if}}" href="{{href}}"{{#if active}} aria-current="page"{{/if}}>{{name}}</a>
-        {{/each}}
-        <a class="nav-link ms-auto" href="/">Back to map</a>
-      </nav>
+      {{> tabs}}
 
       <p>{{intro}}</p>
       <ul class="feeds-key" aria-label="What the colors mean">
@@ -35,6 +30,7 @@
     </main>
     <script>const THEME_STORAGE_KEY = "metromap.theme"; // same choice as the map</script>
     <script src="/public/js/core/theme.js"></script>
+    <script src="/public/js/core/util.js"></script>
     <script src="/public/feeds/feeds.js"></script>
   </body>
 </html>
