@@ -8,6 +8,11 @@ const FILE = new URL("../public/data/agencies.json", import.meta.url);
 
 export const AGENCY_DATA = JSON.parse(readFileSync(FILE, "utf8")).agencies;
 
+function stripper(pattern) {
+  const re = pattern ? new RegExp(pattern) : null;
+  return re ? (id) => id.replace(re, "") : undefined;
+}
+
 // Agencies with GTFS-realtime feeds the server decodes (/api/gtfsrt/:agency/:feed)
 // and static GTFS it loads (/api/static/:agency/…), keyed by id.
 export const AGENCIES = Object.fromEntries(
@@ -16,7 +21,7 @@ export const AGENCIES = Object.fromEntries(
     .map(([id, a]) => {
       // Vehicle positions can name a trip with a suffix the trip updates leave out
       // (Foothill: "t4BF-b2753-sl7-v50-a2" vs "t4BF-b2753-sl7"): drop it so they match.
-      const suffix = a.tripIdSuffix ? new RegExp(a.tripIdSuffix) : null;
-      return [id, { ...a, urls: a.realtime, tripId: suffix ? (tripId) => tripId.replace(suffix, "") : undefined }];
+      // Route ids can carry a schedule version (Metro bus: "720-13207"): dropped the same way.
+      return [id, { ...a, urls: a.realtime, tripId: stripper(a.tripIdSuffix), routeId: stripper(a.routeIdSuffix) }];
     })
 );

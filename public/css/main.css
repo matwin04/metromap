@@ -1173,3 +1173,19 @@ body {
   object-fit: contain;
   vertical-align: -0.25em;
 }
+
+/* Link to the feed check pages, under the layer list. */
+.feeds-link {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+}
+.feeds-link a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+.feeds-link a:hover {
+  text-decoration: underline;
+}
+.feeds-link .mdi {
+  margin-right: 4px;
+}

@@ -1,6 +1,6 @@
 // =========================
 // SCHEDULES
-// Scheduled (static GTFS) times for the GTFS-realtime agencies, from the server's
+// Scheduled (static GTFS) times for every agency, from the server's
 // /api/static/{agency}/…. They sit next to the predictions: the trip panel shows
 // each stop's scheduled time and works out the delay where the feed only gives a
 // predicted time, carries the trip on past the stops the feed predicts, and falls
@@ -19,7 +19,7 @@ async function staticGet(path) {
 }
 
 function loadTripSchedule(mode, tripId) {
-  if (!isRtMode(mode) || !tripId) return;
+  if (!tripId) return;
   const key = `${mode}:${tripId}`;
   if (tripSchedules[key] || tripScheduleRequests[key]) return;
   tripScheduleRequests[key] = staticGet(`${encodeURIComponent(mode)}/trips/${encodeURIComponent(tripId)}`)
@@ -36,7 +36,6 @@ function tripScheduleFor(mode, tripId) {
 }
 
 async function loadStopSchedule(stop) {
-  if (!isRtMode(stop.mode)) return;
   const key = `${stop.mode}:${stop.id}`;
   try {
     const json = await staticGet(`${encodeURIComponent(stop.mode)}/stops/${encodeURIComponent(stop.id)}/departures?minutes=${SCHEDULE_MINUTES}`);
@@ -55,16 +54,18 @@ async function loadStopSchedule(stop) {
 // Predicted stops with their scheduled times, the delay worked out where the feed
 // has none, a time worked out where the feed only has a delay, and the rest of the
 // trip estimated from the last known delay.
-function withSchedule(stops, trip, now) {
+function withSchedule(mode, stops, trip, now) {
   if (!trip) return stops.filter((s) => Number.isFinite(s.time));
   const sched = trip.stops;
+  // rail timetables name platforms, the map has stations: compare the stops they resolve to
+  const sameStop = (x, s) => x.stopId === s.stopId || stopMatches(mode, findStop(mode, s.stopId)?.id, x.stopId);
   const out = [];
   let j = 0;
   let lastDelay = null;
   let lastIndex = -1;
   for (const s of stops) {
-    let k = sched.findIndex((x, i) => i >= j && (x.stopId === s.stopId || (s.stopSequence != null && x.stopSequence === s.stopSequence && !s.stopId)));
-    if (k < 0) k = sched.findIndex((x) => x.stopId === s.stopId);
+    let k = sched.findIndex((x, i) => i >= j && (sameStop(x, s) || (s.stopSequence != null && x.stopSequence === s.stopSequence && !s.stopId)));
+    if (k < 0) k = sched.findIndex((x) => sameStop(x, s));
     const scheduled = k >= 0 ? sched[k].time : null;
     const row = { ...s, scheduled };
     if (scheduled != null) {
@@ -113,8 +114,8 @@ function scheduledRest(vehicle, trip, now) {
 
 const tripInfo = (trip) => (trip ? { headsign: trip.headsign, start: trip.stops[0]?.time } : {});
 
-// What a GTFS-realtime agency's trip panel shows.
-function rtTripPrediction(vehicle) {
+// What the trip panel shows.
+function tripPrediction(vehicle) {
   const now = Date.now() / 1000;
   const tripId = vehicle.data.vehicle?.trip?.tripId != null ? String(vehicle.data.vehicle.trip.tripId) : null;
   const sched = tripScheduleFor(vehicle.mode, tripId);
@@ -123,7 +124,7 @@ function rtTripPrediction(vehicle) {
   const tuOk = tu?.stops.length && (!tripId || String(tu.tripId) === tripId);
 
   if (tuOk) {
-    const stops = withSchedule(tu.stops, trip, now);
+    const stops = withSchedule(vehicle.mode, tu.stops, trip, now);
     if (stops.length) return { source: "feed", tu: { ...tu, stops }, stops, all: trip?.stops || null, ...tripInfo(trip) };
   }
   if (trip) {
@@ -140,7 +141,7 @@ function rtTripPrediction(vehicle) {
 
 // Predicted arrivals with their scheduled times, then scheduled departures that
 // have no prediction.
-function rtStopBoard(stop, now) {
+function stopBoardRows(stop, now) {
   const live = stopArrivals(stop, now);
   const sched = stopSchedules[`${stop.mode}:${stop.id}`];
   const deps = sched?.departures || [];

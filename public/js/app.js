@@ -22,11 +22,11 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 
 // Stops sit under bike stations, which sit under buses, which sit under trains.
-// Each vehicle mode (Metro rail, Metro bus, every GTFS-realtime agency) has its own layer.
+// Each vehicle mode (Metro rail, Metro bus, every other agency) has its own layer.
 const layers = {
   stops: L.layerGroup(),
   bike: L.layerGroup(),
-  ...Object.fromEntries([...RT_MODES, "bus", "rail"].map((mode) => [mode, L.layerGroup()]))
+  ...Object.fromEntries([...OTHER_MODES, "bus", "rail"].map((mode) => [mode, L.layerGroup()]))
 };
 
 const LAYERS = {
@@ -66,7 +66,7 @@ function setLayer(name, on) {
     LAYERS[name].stop();
     setLayerCount(name, "Hidden");
   }
-  if (isRtMode(name)) renderStops(); // an agency's stops follow its buses
+  if (OTHER_MODES.includes(name)) renderStops(); // an agency's stops follow its buses
 }
 
 function setLayerCount(name, text) {
@@ -93,7 +93,7 @@ function agencyIcon(a) {
   return `<img class="agency-logo" src="${esc(logoUrl(a.logo, 40))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback="${esc(fallback)}" onerror="this.outerHTML=this.dataset.fallback">`;
 }
 function renderAgencyRows() {
-  const rows = RT_MODES.map((mode) => {
+  const rows = OTHER_MODES.map((mode) => {
     const a = GTFS_RT_AGENCIES[mode];
     return `
       <li class="agency-row" data-layer-row="${esc(mode)}">

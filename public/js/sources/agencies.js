@@ -1,14 +1,14 @@
 // =========================
 // AGENCIES
-// Every vehicle source on the map is a "mode": LA Metro's "rail" and "bus" (its
-// WebSocket feeds) plus one per agency in GTFS_RT_AGENCIES, polled from the
-// server's /api/gtfsrt JSON. Vehicles, stops and panels are all keyed by mode.
+// Every vehicle source on the map is a "mode": one per agency in GTFS_RT_AGENCIES,
+// polled from the server's /api/gtfsrt JSON. LA Metro is two of them, "rail" and
+// "bus". Vehicles, stops and panels are all keyed by mode.
 // =========================
 
-const RT_MODES = Object.keys(GTFS_RT_AGENCIES);
-const MODES = ["rail", "bus", ...RT_MODES];
+const MODES = Object.keys(GTFS_RT_AGENCIES);
 const BUS_MODES = MODES.filter((m) => m !== "rail"); // everything drawn as a bus pin
-const isRtMode = (mode) => Object.hasOwn(GTFS_RT_AGENCIES, mode);
+const isMetro = (mode) => mode === "rail" || mode === "bus";
+const OTHER_MODES = MODES.filter((m) => !isMetro(m)); // agencies besides LA Metro
 
 function routeFor(mode, code) {
   if (mode === "rail") return railRoute(code);
@@ -29,7 +29,7 @@ function shortBadge(text) {
   return initials.length > 1 ? initials.slice(0, 4) : s.slice(0, 4);
 }
 
-// A GTFS-realtime agency's route, by GTFS route_id, with its name and colour from
+// Another agency's route, by GTFS route_id, with its name and colour from
 // the agency's stop file.
 function agencyRoute(mode, code) {
   if (code == null || code === "") return null;
@@ -39,7 +39,7 @@ function agencyRoute(mode, code) {
   const short = info?.short || agency.shortName?.(id) || id;
   return {
     code: id,
-    name: `${agency.routeWord} ${short}`,
+    name: `${agency.routeWord} ${short}`.trim(),
     badge: shortBadge(short),
     color: info?.color || agency.color,
     text: info?.text || null,
@@ -61,7 +61,7 @@ async function rtGet(mode, feed, routes) {
   return res.json();
 }
 
-// Polls an agency's vehicle positions until close() is called. Same shape as connectFeed.
+// Polls an agency's vehicle positions until close() is called.
 function startRtFeed(mode) {
   let closed = false;
   const poll = async () => {
@@ -70,7 +70,7 @@ function startRtFeed(mode) {
       if (closed) return;
       rtFailed[mode] = false;
       for (const e of feed.entity || []) {
-        if (e.vehicle && !e.isDeleted) handlePosition(mode, { id: e.id, vehicle: e.vehicle });
+        if (e.vehicle && !e.isDeleted) handlePosition(mode, e);
       }
       updateVehicleCounts();
     } catch (err) {
@@ -89,7 +89,7 @@ function startRtFeed(mode) {
   };
 }
 
-// Trip updates are fetched by refreshPredictions (swiftly.js) while a panel is open.
+// Trip updates are fetched by refreshPredictions (predictions.js) while a panel is open.
 // Routes whose trip updates the open panel needs: the selected vehicle's route,
 // or the routes serving the selected stop. null when nothing of this agency is open.
 function rtTripRoutes(mode) {
@@ -105,7 +105,7 @@ async function refreshRtTrips(mode) {
   try {
     const feed = await rtGet(mode, "trips", routes);
     for (const e of feed.entity || []) {
-      if (e.tripUpdate && !e.isDeleted) handleTripUpdate(mode, { tripUpdate: e.tripUpdate });
+      if (e.tripUpdate && !e.isDeleted) handleTripUpdate(mode, e.tripUpdate);
     }
   } catch (err) {
     console.error(err);

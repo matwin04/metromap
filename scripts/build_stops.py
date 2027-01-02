@@ -7,7 +7,7 @@ publishes a new schedule (stop names, new stops, new routes):
     python3 scripts/build_stops.py
 
 It downloads the bus and rail GTFS zips from Metro's GitLab (the URLs are
-metro.static in public/data/agencies.json), then writes:
+rail.static and bus.static in public/data/agencies.json), then writes:
 
   rail.stations  [station_id, name, lat, lon, [route codes]]
   rail.platforms {platform_stop_id: station_id}   (realtime stop ids are platforms)
@@ -30,7 +30,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "public" / "data"
-FEEDS = json.loads((DATA / "agencies.json").read_text())["agencies"]["metro"]["static"]
+FEEDS = json.loads((DATA / "agencies.json").read_text())["agencies"]
 OUT = DATA / "stops.json"
 
 
@@ -73,7 +73,7 @@ def coord(value):
 
 def load(mode):
     print(f"Downloading {mode} GTFS…", file=sys.stderr)
-    with urllib.request.urlopen(FEEDS[mode]) as res:
+    with urllib.request.urlopen(FEEDS[mode]["static"][0]) as res:
         zf = zipfile.ZipFile(io.BytesIO(res.read()))
 
     routes = {}

@@ -1,6 +1,6 @@
 // =========================
 // LIVE VEHICLES
-// Every mode (Metro rail, Metro bus, each GTFS-realtime agency) shares one store,
+// Every mode (Metro rail, Metro bus, each other agency) shares one store,
 // keyed "<mode>:<id>" so ids never collide.
 // =========================
 
@@ -8,7 +8,6 @@ const vehicles = {}; // key -> { key, mode, id, route, marker, timestamp, lastSe
 const tripUpdates = {}; // key -> { vehicleId, tripId, routeId, directionId, startTime, relationship, stops, lastSeen }
 const feeds = Object.fromEntries(MODES.map((m) => [m, []])); // open feeds / pollers per mode
 let selectedKey = null;
-let busTripFeed = null; // { codes, feed } for the selected bus's route, or the routes at the selected stop
 
 // =========================
 // ROUTES
@@ -37,8 +36,8 @@ function busRoute(code) {
   };
 }
 
-// GTFS-realtime agencies can have a fleet number label apart from the id ("1700" vs "1700-a2").
-const vehicleLabel = (v) => `${v.mode === "rail" ? "Car" : "Bus"} ${(isRtMode(v.mode) && v.data.vehicle?.vehicle?.label) || v.id}`;
+// Agencies can have a fleet number label apart from the id ("1700" vs "1700-a2").
+const vehicleLabel = (v) => `${v.mode === "rail" ? "Car" : "Bus"} ${v.data.vehicle?.vehicle?.label || v.id}`;
 
 // =========================
 // MARKERS
@@ -166,38 +165,16 @@ function prune() {
 
 function startVehicles(mode) {
   if (feeds[mode].length) return;
-  if (isRtMode(mode)) {
-    feeds[mode].push(startRtFeed(mode));
-    return;
-  }
-  feeds[mode].push(connectFeed(FEEDS[mode].positions, (d) => handlePosition(mode, d)));
-  // Rail trip updates are small, so stream them all. Bus ones are opened per selected route.
-  if (mode === "rail") feeds.rail.push(connectFeed(FEEDS.rail.tripUpdates, (d) => handleTripUpdate("rail", d)));
+  feeds[mode].push(startRtFeed(mode));
 }
 
 function stopVehicles(mode) {
   feeds[mode].forEach((f) => f.close());
   feeds[mode] = [];
-  if (mode === "bus") closeBusTripFeed();
   for (const key in vehicles) {
     if (vehicles[key].mode === mode) removeVehicle(key);
   }
   updateVehicleCounts();
-}
-
-// codes: route codes, e.g. ["720"] or every route serving a stop. The feed takes a comma-separated list.
-function openBusTripFeed(codes) {
-  const key = codes.join(",");
-  if (!key) return closeBusTripFeed();
-  if (busTripFeed?.codes === key) return;
-  closeBusTripFeed();
-  const url = `${FEEDS.bus.tripUpdates}/${codes.map(encodeURIComponent).join(",")}`;
-  busTripFeed = { codes: key, feed: connectFeed(url, (d) => handleTripUpdate("bus", d)) };
-}
-
-function closeBusTripFeed() {
-  busTripFeed?.feed.close();
-  busTripFeed = null;
 }
 
 // =========================
@@ -208,7 +185,7 @@ function handlePosition(mode, data) {
   const v = data.vehicle;
   if (!v?.position || !v.trip) return; // in-service vehicles only
 
-  const route = routeFor(mode, data.route_code || v.trip.routeId);
+  const route = routeFor(mode, v.trip.routeId);
   if (!route) return;
 
   const id = v.vehicle?.id || data.id;
@@ -249,15 +226,13 @@ function handlePosition(mode, data) {
 // DATA: TRIP UPDATES
 // =========================
 
-function handleTripUpdate(mode, data) {
-  const tu = data.tripUpdate;
+function handleTripUpdate(mode, tu) {
   const tripId = tu?.trip?.tripId != null ? String(tu.trip.tripId) : null;
   // Some feeds (Foothill) leave the vehicle out of trip updates: find it by trip.
   const vehicleKey = tu?.vehicle?.id ? `${mode}:${tu.vehicle.id}` : findVehicleByTrip(mode, tripId);
   if (!vehicleKey && !tripId) return;
 
-  // route_code comes through empty on the rail feed, so fall back to trip.routeId.
-  const routeId = tu.trip?.routeId || data.route_code || (vehicleKey && vehicles[vehicleKey]?.route.code);
+  const routeId = tu.trip?.routeId || (vehicleKey && vehicles[vehicleKey]?.route.code);
   if (mode === "rail" && !RAIL_ROUTES[routeId]) return;
 
   const stops = (tu.stopTimeUpdate || [])
@@ -267,14 +242,14 @@ function handleTripUpdate(mode, data) {
       return {
         stopSequence: s.stopSequence,
         time: parseInt(s.arrival?.time || s.departure?.time, 10),
-        // GTFS-realtime agencies can use another id for the same stop (see aliases in build_stops.py)
-        stopId: (isRtMode(mode) && findStop(mode, s.stopId)?.id) || s.stopId,
+        // feeds can use another id for the same stop (a platform, or an alias from the static GTFS)
+        stopId: findStop(mode, s.stopId)?.id || s.stopId,
         delay: Number.isFinite(delay) ? delay : null, // seconds, + late / - early
         relationship: s.scheduleRelationship || "SCHEDULED"
       };
     })
-    // Agencies with a timetable can turn a delay into a time later (schedule.js).
-    .filter((s) => Number.isFinite(s.time) || (isRtMode(mode) && s.delay != null))
+    // The timetable can turn a delay into a time later (schedule.js).
+    .filter((s) => Number.isFinite(s.time) || s.delay != null)
     .sort((a, b) => a.stopSequence - b.stopSequence);
 
   // Trips with no vehicle on the map are still listed on stop boards.
@@ -295,7 +270,7 @@ function handleTripUpdate(mode, data) {
   else if (selectedStop?.mode === mode) scheduleStopPanel();
 }
 
-// Rail trip updates stream in constantly; redraw an open arrivals board at most once a second.
+// Trip updates arrive in batches; redraw an open arrivals board at most once a second.
 let stopPanelTimer = null;
 function scheduleStopPanel() {
   if (stopPanelTimer) return;
@@ -328,8 +303,6 @@ function selectVehicle(key) {
   selectedKey = key;
   if (previous) styleVehicle(previous);
   styleVehicle(v);
-  if (v.mode === "bus") openBusTripFeed([v.route.code]);
-  else closeBusTripFeed();
 
   renderTripPanel(true);
   startPredictions();
@@ -342,7 +315,6 @@ function closeTripPanel({ keepPanel = false } = {}) {
     styleVehicle(previous);
     if (previous.mode !== "rail") syncBusVisibility(previous);
   }
-  closeBusTripFeed();
   clearTripStops();
   stopPredictions();
   if (!keepPanel) hidePanel();
@@ -376,8 +348,8 @@ function delayStatus(mode, trip, stops) {
 // scheduled time beside it when they differ.
 function stopRow(mode, s, i, now) {
   const skipped = s.relationship === "SKIPPED";
-  const stop = placeFor(mode, s);
-  const name = stop?.name || s.name;
+  const stop = findStop(mode, s.stopId);
+  const name = stop?.name;
   let delay = "";
   if (s.delay != null && Math.abs(s.delay) >= 60) {
     const m = Math.round(Math.abs(s.delay) / 60);
@@ -417,11 +389,7 @@ function renderTripPanel(resetScroll = false) {
 
   const now = Date.now() / 1000;
   const stops = pred.stops.filter((s) => s.time >= now - 30);
-  // Swiftly predicts times but not delay; Metro's trip update has the delay.
-  const delayTrip = pred.tu || (hasTrip ? tu : null);
-  const delayStops = pred.source === "swiftly" && delayTrip ? delayTrip.stops.filter((s) => s.time >= now - 30) : stops;
-  const status = delayStatus(mode, delayTrip, delayStops);
-  if (status.cls === "unknown" && pred.source === "swiftly") Object.assign(status, { label: "Live predictions", detail: "" });
+  const status = delayStatus(mode, pred.tu || (hasTrip ? tu : null), stops);
   if (status.cls === "unknown" && pred.source === "schedule") Object.assign(status, { label: "Scheduled times", detail: "No live prediction for this trip" });
   if (status.cls === "unknown" && pred.source === "feed") Object.assign(status, { label: "Live predictions", detail: "" });
   if (status.cls === "unknown" && (pred.source === "none" || pred.source === "loading")) Object.assign(status, { label: pred.source === "none" ? "No prediction yet" : "Loading…", detail: "" });
@@ -440,17 +408,15 @@ function renderTripPanel(resetScroll = false) {
     ["Trip", tripId ? esc(tripId) : "—"],
     ...(total ? [["Progress", `${passed} of ${total} stops done`]] : []),
     ["Started", startTime ? esc(formatGtfsTime(startTime)) : pred.start ? esc(formatClock(pred.start)) : "—"],
-    ["Next stop", nextStop ? `${esc(placeFor(mode, nextStop)?.name || stopName(mode, nextStop.stopId))} · ${formatMinutes(nextStop.time, now)}` : "—"]
+    ["Next stop", nextStop ? `${esc(stopName(mode, nextStop.stopId))} · ${formatMinutes(nextStop.time, now)}` : "—"]
   ];
 
   const list = stops.length
     ? `<ol class="tp-stops">${stops.map((s, i) => stopRow(mode, s, i, now)).join("")}</ol>`
     : `<p class="tp-empty">${pred.source === "loading" ? "Loading predictions…" : pred.source === "none" ? "No predictions for this trip yet." : "No upcoming stops reported."}</p>`;
   const sourceNote = {
-    swiftly: "Predictions from Swiftly",
-    metro: "Predictions from Metro's live feed",
-    feed: `Live predictions from ${GTFS_RT_AGENCIES[mode]?.name}, timetable from its GTFS`,
-    schedule: `Timetable from ${GTFS_RT_AGENCIES[mode]?.name}'s GTFS`
+    feed: `Live predictions from ${GTFS_RT_AGENCIES[mode].name}, timetable from its GTFS`,
+    schedule: `Timetable from ${GTFS_RT_AGENCIES[mode].name}'s GTFS`
   }[pred.source];
 
   // keep the list's scroll position across live re-renders
