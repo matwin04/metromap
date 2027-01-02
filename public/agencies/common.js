@@ -1,7 +1,7 @@
 // What every agency page shares (views/agency.html): the page's details, the API,
 // route badges, times, and the small maps. Each tab's own script runs after this one.
 
-const PAGE = JSON.parse(document.getElementById("page").textContent); // { id, section, item, agency, … } from server/pages.js
+const PAGE = JSON.parse(document.getElementById("page").textContent); // { id, section, item, agency, … } from main.js
 const AGENCY = PAGE.agency;
 const CONTENT = document.getElementById("content");
 const ZONE = "America/Los_Angeles";

@@ -12,8 +12,9 @@
 //   agencyVehicles(agency)            live vehicles with destination, next stop and delay
 //   tripDetail(agency, trip)          one trip's stops, scheduled and predicted
 //   agencyAlerts(agency)              service alerts
+//   tripsWithRoutes(agency)           the trip updates feed, with each trip's route and bus filled in
 import { AGENCIES, FeedError, getFeed } from "./gtfsrt.js";
-import { findStopIndexes, getStatic, localDate, serviceDayStart, servicesOn, shiftDate, tidyName } from "./gtfs-static.js";
+import { findStopIndexes, getStatic, loadedStatic, localDate, serviceDayStart, servicesOn, shiftDate, tidyName } from "./gtfs-static.js";
 
 const DAYS_AHEAD = 14; // days in the summary's trips-per-day list
 const BOARD_MINUTES = 120;
@@ -28,6 +29,26 @@ const round = (x) => Math.round(x * 1e6) / 1e6;
 function findAgency(id) {
   if (!Object.hasOwn(AGENCIES, id)) throw new FeedError(`Unknown agency "${id}"`, 404);
   return AGENCIES[id];
+}
+
+// Trip updates don't always say which route or bus they're for (the route filter
+// and the map both need that): fill it in from the vehicle positions, then from the
+// schedule when it's already loaded.
+export async function tripsWithRoutes(agency) {
+  findAgency(agency);
+  const [trips, vehicles] = await Promise.all([getFeed(agency, "trips"), getFeed(agency, "vehicles").catch(() => ({ entity: [] }))]);
+  const byTrip = new Map();
+  for (const e of vehicles.entity || []) if (e.vehicle?.trip?.tripId) byTrip.set(e.vehicle.trip.tripId, e.vehicle);
+  const g = loadedStatic(agency);
+  for (const e of trips.entity || []) {
+    const tu = e.tripUpdate;
+    if (!tu?.trip?.tripId) continue;
+    const v = byTrip.get(tu.trip.tripId);
+    if (!tu.trip.routeId) tu.trip.routeId = v?.trip?.routeId || g?.tripRoute(tu.trip.tripId) || undefined;
+    if (tu.trip.directionId == null && v?.trip?.directionId != null) tu.trip.directionId = v.trip.directionId;
+    if (!tu.vehicle?.id && v?.vehicle?.id) tu.vehicle = { ...v.vehicle };
+  }
+  return trips;
 }
 
 // =========================
