@@ -22,8 +22,24 @@ function encode(entity) {
 const fresh = (e) => ({ ...e, vehicle: { ...e.vehicle, timestamp: now } });
 
 const feeds = {
-  "Type=VehiclePosition&serverid=0": encode(foothill.vehicles.map(fresh)),
-  "Type=TripUpdate&serverid=0": encode(foothill.trips),
+  "foothill_3rdparty.rideralerts.com/myStop/GTFS-Realtime.ashx?&Type=VehiclePosition": encode(foothill.vehicles.map(fresh)),
+  "foothill_3rdparty.rideralerts.com/myStop/GTFS-Realtime.ashx?Type=TripUpdate": encode(foothill.trips),
+  // LA Metro through Catenary's relay: bus route ids carry a schedule version
+  "feed_id=f-metro~losangeles~bus~rt&feed_type=vehicle": encode([
+    {
+      id: "b1",
+      vehicle: {
+        trip: { tripId: "70720-DEC26", routeId: "720-13207", directionId: 1 },
+        vehicle: { id: "9501" },
+        position: { latitude: 34.06, longitude: -118.3 },
+        timestamp: now
+      }
+    }
+  ]),
+  "feed_id=f-metro~losangeles~bus~rt&feed_type=trip": encode([
+    { id: "b1", tripUpdate: { trip: { tripId: "70720-DEC26", routeId: "720-13207" }, stopTimeUpdate: [{ stopSequence: 1, stopId: "1", arrival: { time: now + 60 } }] } },
+    { id: "b2", tripUpdate: { trip: { tripId: "70020-DEC26", routeId: "20-13207" }, stopTimeUpdate: [{ stopSequence: 1, stopId: "1", arrival: { time: now + 60 } }] } }
+  ]),
   "protoBuf/VehiclePositions.aspx": encode([
     {
       id: "1206",
@@ -88,6 +104,21 @@ const octaZip = zipSync({
   "calendar.txt": strToU8("service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20200101,20991231\n")
 });
 
+// LA Metro's shape: versioned route ids, platforms under a station, no trip_headsign.
+const metroZip = (route) => zipSync({
+  "routes.txt": strToU8(`route_id,route_short_name,route_color\n${route},,0072BC\n`),
+  "trips.txt": strToU8(`route_id,service_id,trip_id,trip_headsign,direction_id\n${route},ALL,m1,,0\n`),
+  "stops.txt": strToU8("stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station\n80101,Long Beach,33.76,-118.19,0,80101S\n80101S,Long Beach,33.76,-118.19,1,\n80102,Pomona,34.05,-117.75,0,80102S\n80102S,Pomona,34.05,-117.75,1,\n"),
+  "stop_times.txt": strToU8(
+    `trip_id,arrival_time,departure_time,stop_id,stop_sequence,destination_code\nm1,${hms(start)},${hms(start)},80101,1,Pomona Station\nm1,${hms(start + 600)},${hms(start + 600)},80102,2,Pomona Station\n`
+  ),
+  "calendar.txt": strToU8("service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20200101,20991231\n")
+});
+const expiredZip = zipSync({
+  ...Object.fromEntries(["routes", "trips", "stops", "stop_times"].map((t) => [`${t}.txt`, strToU8("id\n1\n")])),
+  "calendar.txt": strToU8("service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nALL,1,1,1,1,1,1,1,20200101,20200601\n")
+});
+
 const realFetch = globalThis.fetch;
 const requests = [];
 let failNext = false;
@@ -96,6 +127,9 @@ globalThis.fetch = async (input, init) => {
   if (url.startsWith("http://127.0.0.1")) return realFetch(input, init);
   requests.push(url);
   if (url.includes("octa.net/current/google_transit.zip")) return new Response(octaZip, { status: 200 });
+  if (url.includes("gtfs_rail.zip")) return new Response(metroZip("801"), { status: 200 });
+  if (url.includes("gtfs_bus.zip")) return new Response(metroZip("720-13207"), { status: 200 });
+  if (url.includes("avta.com/userfiles")) return new Response(expiredZip, { status: 200 });
   if (failNext) {
     failNext = false;
     return new Response("busy", { status: 503 });
@@ -107,6 +141,7 @@ globalThis.fetch = async (input, init) => {
 
 const { default: app } = await import("../main.js");
 const { clearCache } = await import("../server/gtfsrt.js");
+const { clearStatusCache } = await import("../server/status.js");
 const { clearStaticCache } = await import("../server/gtfs-static.js");
 
 let server;
@@ -121,6 +156,7 @@ after(() => server.close());
 beforeEach(() => {
   clearCache();
   clearStaticCache();
+  clearStatusCache();
   requests.length = 0;
 });
 
@@ -132,23 +168,21 @@ test("lists the agencies", async () => {
   const list = await res.json();
   const ids = list.map((a) => a.id);
   for (const id of ["foothill", "octa", "pasadena", "ladot", "bigbluebus", "longbeach"]) assert.ok(ids.includes(id), id);
-  assert.deepEqual(list[0].feeds, ["vehicles", "trips", "alerts"]);
+  assert.deepEqual(list.find((a) => a.id === "octa").feeds, ["vehicles", "trips", "alerts"]);
 });
 
-test("decodes Foothill vehicles and matches their trip ids to trip updates", async () => {
+test("decodes Foothill vehicles and trip updates", async () => {
   const vehicles = await (await get("/api/gtfsrt/foothill/vehicles")).json();
   assert.equal(vehicles.entity.length, 3);
   const v = vehicles.entity[0].vehicle;
   assert.equal(v.vehicle.id, "1700-a2");
   assert.equal(v.vehicle.label, "1700");
   assert.equal(v.trip.routeId, "20280");
-  assert.equal(v.trip.tripId, "t4BF-b2753-sl7"); // "-v50-a2" dropped
+  assert.ok(v.trip.tripId.startsWith("t4BF-b2753-sl7"));
   assert.equal(typeof v.timestamp, "number");
   assert.ok(Math.abs(v.position.latitude - 34.0055) < 0.001);
 
   const trips = await (await get("/api/gtfsrt/foothill/trips")).json();
-  const tripIds = trips.entity.map((e) => e.tripUpdate.trip.tripId);
-  for (const e of vehicles.entity) assert.ok(tripIds.includes(e.vehicle.trip.tripId), e.vehicle.trip.tripId);
   const stu = trips.entity[0].tripUpdate.stopTimeUpdate[0];
   assert.equal(typeof stu.arrival.time, "number");
   assert.equal(typeof stu.arrival.delay, "number");
@@ -272,17 +306,69 @@ test("agencies.json is the one agency list, for the server and the browser", asy
       assert.ok(a.realtime.vehicles && a.realtime.trips && a.static.length, `${id}: feed URLs`);
     }
   }
-  assert.ok(agencies.metro.realtime.rail.vehicles.startsWith("wss://"));
-  assert.ok(agencies.metro.static.bus && agencies.bikeshare.gbfs);
-  assert.equal(AGENCIES.foothill.tripId("t4BF-b2753-sl7-v50-a2"), "t4BF-b2753-sl7");
+  assert.ok(agencies.bikeshare.gbfs);
+  for (const line of Object.values(agencies.rail.lines)) assert.ok(line.name && line.icon, "rail lines");
 });
 
-test("Swiftly proxy only allows the agencies on Swiftly (Metro, OC Bus)", async () => {
-  assert.equal((await get("/api/swiftly?path=real-time/other/predictions")).status, 400);
-  assert.equal((await get("/api/swiftly?path=real-time/foothill/predictions")).status, 400);
-  for (const agency of ["lametro", "lametro-rail", "octa"]) {
-    requests.length = 0;
-    await get(`/api/swiftly?path=${encodeURIComponent(`real-time/${agency}/predictions?stop=1`)}`);
-    assert.deepEqual(requests, [`https://api.goswift.ly/real-time/${agency}/predictions?stop=1`]);
+test("nothing uses Swiftly or a WebSocket any more", async () => {
+  assert.doesNotMatch(await (await get("/data/agencies.json")).text(), /wss:|swiftly/i);
+  assert.equal((await get("/api/swiftly?path=real-time/lametro/predictions")).status, 404);
+});
+
+test("LA Metro bus route ids lose their schedule version, live and scheduled", async () => {
+  const v = await (await get("/api/gtfsrt/bus/vehicles")).json();
+  assert.equal(v.entity[0].vehicle.trip.routeId, "720");
+  const trips = await (await get("/api/gtfsrt/bus/trips?routes=720")).json();
+  assert.deepEqual(trips.entity.map((e) => e.tripUpdate.trip.tripId), ["70720-DEC26"]);
+  const body = await (await get("/api/static/bus/stops")).json();
+  assert.deepEqual(Object.keys(body.routes), ["720"]);
+});
+
+test("a rail station's departures are its platforms', with the destination", async () => {
+  assert.equal((await (await get("/api/static/rail/trips/m1")).json()).headsign, "Pomona Station");
+  if (start === 23 * 3600) return; // too close to midnight for this fixture
+  const body = await (await get("/api/static/rail/stops/80101S/departures")).json();
+  assert.equal(body.stopId, "80101S");
+  assert.deepEqual(body.departures.map((d) => [d.routeId, d.headsign]), [["801", "Pomona Station"]]);
+});
+
+test("timetables too big to unzip at once are read in pieces", async () => {
+  const { eachRow, fetchZip } = await import("../server/gtfs-static.js");
+  const rows = 700_000; // about 70 MB
+  const line = "x".repeat(90);
+  const zip = zipSync({ "stop_times.txt": strToU8("n,é\n" + Array.from({ length: rows }, (_, i) => `${i},${line}é\n`).join("")) });
+  const stub = globalThis.fetch;
+  globalThis.fetch = async () => new Response(zip, { status: 200 });
+  try {
+    const { files } = await fetchZip("https://example.test/big.zip", ["stop_times"]);
+    let n = 0;
+    eachRow(files, "stop_times.txt", (get) => {
+      if (get("n") !== String(n) || get("é") !== `${line}é`) assert.fail(`row ${n}`);
+      n++;
+    });
+    assert.equal(n, rows);
+  } finally {
+    globalThis.fetch = stub;
   }
+});
+
+test("feed checks say what's working, doubtful and down", async () => {
+  const rt = await (await get("/api/status/octa/realtime")).json();
+  assert.equal(rt.level, "down"); // alerts aren't stubbed
+  assert.deepEqual(rt.checks.map((c) => [c.feed, c.level]), [["vehicles", "ok"], ["trips", "ok"], ["alerts", "down"]]);
+  assert.match(rt.checks[2].detail, /404/);
+
+  // Foothill's two feeds name trips differently, so nothing matches
+  const foot = await (await get("/api/status/foothill/realtime")).json();
+  assert.equal(foot.checks[0].level, "warn");
+  assert.match(foot.checks[0].detail, /none match a trip update/);
+
+  const ok = await (await get("/api/status/rail/schedule")).json();
+  assert.equal(ok.level, "ok");
+  assert.equal(ok.checks[0].end, "20991231");
+  const old = await (await get("/api/status/avta/schedule")).json();
+  assert.equal(old.level, "down");
+  assert.match(old.checks[0].detail, /expired/);
+  assert.equal((await get("/api/status/nope/realtime")).status, 404);
+  for (const page of ["realtime.html", "schedules.html", "feeds.js", "feeds.css"]) assert.equal((await get(`/feeds/${page}`)).status, 200, page);
 });

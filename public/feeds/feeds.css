@@ -1,0 +1,116 @@
+/* Feed check pages. Colours come from the tokens in css/main.css, light and dark. */
+
+html:has(.feeds-page),
+.feeds-page {
+  height: auto;
+  overflow: auto;
+}
+.feeds-page {
+  background: var(--bg);
+  color: var(--bs-body-color);
+}
+.feeds-page main {
+  max-width: 860px;
+  padding-block: 24px 48px;
+}
+.feeds-page h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+.feeds-page .nav-tabs {
+  margin: 16px 0;
+}
+
+.feeds-key {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+.feeds-key li {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  align-items: center;
+}
+.feeds-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+.feed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  align-self: start;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--status-unknown-bg);
+  color: var(--status-unknown-fg);
+}
+.feed-badge.ok {
+  background: var(--status-on-time-bg);
+  color: var(--status-on-time-fg);
+}
+.feed-badge.warn {
+  background: var(--status-late-bg);
+  color: var(--status-late-fg);
+}
+.feed-badge.down {
+  background: var(--status-canceled-bg);
+  color: var(--status-canceled-fg);
+}
+
+.feed-card {
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.feed-card h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.feed-card ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.feed-card li {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+.feed-facts {
+  color: var(--text-muted);
+}
+.feed-facts:empty {
+  display: none;
+}
+.feed-url {
+  display: block;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

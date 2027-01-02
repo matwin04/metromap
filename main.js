@@ -9,14 +9,15 @@
 //   GET /api/static/:agency/stops           stops, routes and stop id aliases (from the static GTFS)
 //   GET /api/static/:agency/trips/:trip     a trip's scheduled stop times
 //   GET /api/static/:agency/stops/:stop/departures   scheduled departures around now (?minutes=90)
-//   GET /api/swiftly?path=real-time/...     Swiftly proxy, used if the browser can't call Swiftly (CORS)
+//   GET /api/status/:agency/realtime        is each GTFS-realtime feed up, fresh and usable? (/feeds/realtime.html)
+//   GET /api/status/:agency/schedule        is each static GTFS download up and current? (/feeds/schedules.html)
 //   GET /data/agencies.json                 every agency: names, colours, logos, feed URLs (static file)
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 import { AGENCIES, FEED_TYPES, FeedError, filterRoutes, getFeed } from "./server/gtfsrt.js";
+import { realtimeStatus, scheduleStatus } from "./server/status.js";
 import { loadedStatic, stopDepartures, stopsFile, tripSchedule } from "./server/gtfs-static.js";
-import { swiftlyProxy } from "./server/swiftly.js";
 
 const app = express();
 const __filename = fileURLToPath(import.meta.url);
@@ -32,7 +33,7 @@ app.use("/data", express.static(path.join(PUBLIC, "data"), { maxAge: "1h" }));
 app.use(express.static(PUBLIC));
 
 // =============================================
-// LIVE DATA: official GTFS-realtime feeds (see gtfsrt.js)
+// LIVE DATA: GTFS-realtime feeds (see gtfsrt.js)
 // =============================================
 
 function sendFeedError(res, err) {
@@ -107,10 +108,11 @@ app.get("/api/static/:agency/stops/:stop/departures", (req, res) => {
 });
 
 // =============================================
-// SWIFTLY (LA Metro predictions)
+// FEED CHECKS (see status.js)
 // =============================================
 
-app.get("/api/swiftly", swiftlyProxy);
+app.get("/api/status/:agency/realtime", (req, res) => sendStatic(res, 15, () => realtimeStatus(req.params.agency)));
+app.get("/api/status/:agency/schedule", (req, res) => sendStatic(res, 300, () => scheduleStatus(req.params.agency)));
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isMain && !process.env.VERCEL && !process.env.NOW_REGION) {

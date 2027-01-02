@@ -1,32 +1,21 @@
 {
-  "$comment": "Every agency on the map. Read by the server (server/agencies.js) and the browser (public/js/boot.js); scripts/build_stops.py reads metro.static. type: metro (LA Metro WebSockets + Swiftly), gtfs-rt (decoded by the server at /api/gtfsrt/{id}/…), gbfs (bike share). logo: Wikimedia Commons file, null when Commons has none. predictions: where stop boards and trip panels get predicted times, swiftly (api.goswift.ly, agency key in swiftly; the agency's own trip updates and timetable are the fallback) or gtfs-rt (the agency's own trip updates). color: used where the GTFS has no route colour. tripIdSuffix / routeIdPrefix: regexes stripped from realtime trip / route ids.",
+  "$comment": "Every agency on the map. Read by the server (server/agencies.js) and the browser (public/js/boot.js); scripts/build_stops.py reads rail.static and bus.static. type: gtfs-rt (GTFS-realtime positions and trip updates plus static GTFS, decoded by the server at /api/gtfsrt/{id}/… and /api/static/{id}/…) or gbfs (bike share). rail and bus are LA Metro, which have their own rows in the panel; the birch.catenarymaps.org URLs are Catenary Maps' keyless relay of an agency's GTFS-realtime feed. logo: Wikimedia Commons file, null when Commons has none. color: used where the GTFS has no route colour. tripIdSuffix / routeIdSuffix: regexes stripped from trip / route ids in both the realtime and static data. routeIdPrefix: regex stripped from route ids for display only.",
   "agencies": {
-    "metro": {
-      "type": "metro",
-      "name": "LA Metro",
+    "rail": {
+      "type": "gtfs-rt",
+      "name": "Metro Rail",
+      "routeWord": "Line",
+      "color": "#1F2937",
       "website": "https://www.metro.net",
-      "color": "#E16710",
       "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/LAMetroLogo.svg",
       "realtime": {
-        "rail": {
-          "vehicles": "wss://api.metro.net/ws/LACMTA_Rail/vehicle_positions",
-          "trips": "wss://api.metro.net/ws/LACMTA_Rail/trip_updates"
-        },
-        "bus": {
-          "vehicles": "wss://api.metro.net/ws/LACMTA/vehicle_positions",
-          "trips": "wss://api.metro.net/ws/LACMTA/trip_updates"
-        }
+        "vehicles": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~rail~rt&feed_type=vehicle",
+        "trips": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~rail~rt&feed_type=trip"
       },
-      "static": {
-        "rail": "https://gitlab.com/LACMTA/gtfs_rail/-/raw/master/gtfs_rail.zip",
-        "bus": "https://gitlab.com/LACMTA/gtfs_bus/-/raw/master/gtfs_bus.zip"
-      },
-      "predictions": "swiftly",
-      "swiftly": {
-        "rail": "lametro-rail",
-        "bus": "lametro"
-      },
-      "railLines": {
+      "static": [
+        "https://gitlab.com/LACMTA/gtfs_rail/-/raw/master/gtfs_rail.zip"
+      ],
+      "lines": {
         "801": {
           "name": "A Line",
           "badge": "A",
@@ -63,7 +52,23 @@
           "color": "#E56DB1",
           "icon": "https://lacmta.github.io/metro-iconography/Service_KLine.svg"
         }
+      }
+    },
+    "bus": {
+      "type": "gtfs-rt",
+      "name": "Metro Bus",
+      "routeWord": "Line",
+      "color": "#E16710",
+      "website": "https://www.metro.net",
+      "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/LAMetroLogo.svg",
+      "realtime": {
+        "vehicles": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~bus~rt&feed_type=vehicle",
+        "trips": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~bus~rt&feed_type=trip"
       },
+      "static": [
+        "https://gitlab.com/LACMTA/gtfs_bus/-/raw/master/gtfs_bus.zip"
+      ],
+      "routeIdSuffix": "-\\d+$",
       "busTypes": {
         "local": {
           "label": "Local",
@@ -103,7 +108,6 @@
     },
     "foothill": {
       "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
       "name": "Foothill Transit",
       "routeWord": "Line",
       "color": "#00843D",
@@ -120,13 +124,11 @@
     },
     "octa": {
       "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
       "name": "OC Bus",
       "routeWord": "Route",
       "color": "#0075BF",
       "website": "https://www.octa.net",
       "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/OC_Bus_logo.svg",
-      "swiftly": "octa",
       "realtime": {
         "vehicles": "https://api.octa.net/GTFSRealTime/protoBuf/VehiclePositions.aspx",
         "trips": "https://api.octa.net/GTFSRealTime/protoBuf/TripUpdates.aspx",
@@ -139,7 +141,6 @@
     },
     "pasadena": {
       "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
       "name": "Pasadena Transit",
       "routeWord": "Route",
       "color": "#C5003E",
@@ -156,7 +157,6 @@
     },
     "ladot": {
       "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
       "name": "LADOT DASH & Commuter Express",
       "short": "LADOT",
       "routeWord": "Line",
@@ -175,7 +175,6 @@
     },
     "bigbluebus": {
       "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
       "name": "Big Blue Bus",
       "routeWord": "Line",
       "color": "#0067B1",
@@ -193,7 +192,6 @@
     },
     "longbeach": {
       "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
       "name": "Long Beach Transit",
       "routeWord": "Route",
       "color": "#00A3E0",
@@ -206,11 +204,10 @@
       },
       "static": [
         "https://drive.google.com/uc?export=download&id=1869EVa1z6m_iD6QmvRXyTHtYiaSUBROl"
-        ]
+      ]
     },
     "santaclarita": {
       "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
       "name": "Santa Clarita Transit",
       "routeWord": "Route",
       "color": "#00843D",
@@ -228,7 +225,6 @@
     },
     "avta": {
       "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
       "name": "Antelope Valley Transit",
       "short": "AVTA",
       "routeWord": "Route",
@@ -246,7 +242,6 @@
     },
     "montebello": {
       "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
       "name": "Montebello Bus Lines",
       "routeWord": "Line",
       "color": "#00529B",
@@ -263,7 +258,6 @@
     },
     "norwalk": {
       "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
       "name": "Norwalk Transit",
       "routeWord": "Route",
       "color": "#1B4F9C",
@@ -280,7 +274,6 @@
     },
     "commerce": {
       "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
       "name": "Commerce Bus",
       "routeWord": "Route",
       "color": "#6D2077",
@@ -295,22 +288,13 @@
         "https://citycommbus.com/gtfs"
       ]
     },
-    "lametro": {
-      "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
-      "name": "LA Metro GTFS",
-      "realtime": {
-        "vehicles": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~rail~rt&feed_type=vehicle",
-        "trips": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~rail~rt&feed_type=trip"
-      },
-      "static": [
-        "https://gitlab.com/LACMTA/gtfs_rail/raw/master/gtfs_rail.zip"
-      ]
-    },
     "nctd": {
       "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
       "name": "NCTD",
+      "routeWord": "Route",
+      "color": "#0067B1",
+      "website": "https://gonctd.com",
+      "logo": null,
       "realtime": {
         "vehicles": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-northcountrytransitdistrict~rt&feed_type=vehicle",
         "trips": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-northcountrytransitdistrict~rt&feed_type=trip"
@@ -319,13 +303,16 @@
         "https://www.gonctd.com/google_transit.zip"
       ]
     },
-    "metrolink":{
-      "type":"gtfs-rt",
-      "predictions":"gtfs-rt",
-      "name":"metrolink",
-      "realtime":{
-        "vehicles":"https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metrolinktrains~rt&feed_type=vehicle",
-        "trips":"https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metrolinktrains~rt&feed_type=trip"
+    "metrolink": {
+      "type": "gtfs-rt",
+      "name": "Metrolink",
+      "routeWord": "",
+      "color": "#005A9C",
+      "website": "https://metrolinktrains.com",
+      "logo": null,
+      "realtime": {
+        "vehicles": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metrolinktrains~rt&feed_type=vehicle",
+        "trips": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metrolinktrains~rt&feed_type=trip"
       },
       "static": [
         "https://metrolinktrains.com/globalassets/about/gtfs/gtfs.zip"
@@ -333,7 +320,6 @@
     },
     "beachcities": {
       "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
       "name": "Beach Cities Transit",
       "routeWord": "Line",
       "color": "#0093B2",

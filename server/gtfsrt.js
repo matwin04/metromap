@@ -1,5 +1,5 @@
 // server/gtfsrt.js
-// Live data from the bus agencies' official GTFS-realtime feeds, decoded on the
+// Live data from every agency's GTFS-realtime feeds, LA Metro included, decoded on the
 // server with gtfs-realtime-bindings and served to the map as JSON (the feeds
 // are protobuf and don't allow browser requests from other sites).
 import GtfsRealtimeBindings from "gtfs-realtime-bindings";
@@ -12,8 +12,7 @@ const { FeedMessage } = GtfsRealtimeBindings.transit_realtime;
 // Culver CityBus.
 export { AGENCIES };
 
-// Agencies whose static GTFS the server loads (see gtfs-static.js). LA Metro's
-// stops are prebuilt in public/data/stops.json, and Swiftly covers its predictions.
+// Agencies whose static GTFS the server loads (see gtfs-static.js).
 export const SCHEDULES = AGENCIES;
 
 export const FEED_TYPES = ["vehicles", "trips", "alerts"];
@@ -40,12 +39,13 @@ export function decodeFeed(bytes) {
   return FeedMessage.toObject(message, { longs: Number, enums: String });
 }
 
-// Same trip ids in vehicle positions and trip updates, per the agency's rule above.
+// Same trip and route ids in the realtime and static data, per the agency's rules (agencies.js).
 function normalize(agency, feed) {
-  if (!agency.tripId) return feed;
+  if (!agency.tripId && !agency.routeId) return feed;
   for (const e of feed.entity || []) {
     const trip = e.vehicle?.trip || e.tripUpdate?.trip;
-    if (trip?.tripId) trip.tripId = agency.tripId(trip.tripId);
+    if (trip?.tripId && agency.tripId) trip.tripId = agency.tripId(trip.tripId);
+    if (trip?.routeId && agency.routeId) trip.routeId = agency.routeId(trip.routeId);
   }
   return feed;
 }

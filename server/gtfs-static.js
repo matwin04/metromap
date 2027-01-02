@@ -8,13 +8,14 @@
 //   stopsFile(agency)                 stops, routes and stop id aliases for the map
 //   tripSchedule(agency, tripId)      a trip's scheduled stop times
 //   stopDepartures(agency, stopId)    scheduled departures from a stop around now
-import { unzipSync } from "fflate";
+import { Unzip, UnzipInflate, unzipSync } from "fflate";
 import { FeedError, SCHEDULES } from "./gtfsrt.js";
 
 const TIME_ZONE = "America/Los_Angeles"; // every agency here runs on LA time
 const LOAD_TTL_MS = 12 * 3600_000; // reload twice a day to pick up new schedules
 const MAX_LOADED = 6; // agencies kept in memory at once (least recently used goes first)
 const TIMEOUT_MS = 60_000;
+const STREAM_BYTES = 64 << 20; // files bigger than this are read in pieces
 
 const loaded = new Map(); // agency -> { at, promise, done }
 const stopsFiles = new Map(); // agency -> { at, body }: small, so kept even after the timetable is dropped
@@ -24,15 +25,36 @@ let loadQueue = Promise.resolve(); // one agency parses at a time, to keep memor
 // DOWNLOAD + PARSE
 // =========================
 
+// Downloads a GTFS zip. files: { name: read(onChunk) } for the wanted tables that are
+// in it, for eachRow; names: every file in the zip.
+export async function fetchZip(url, tables, timeout = TIMEOUT_MS) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeout), redirect: "follow" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const zip = new Uint8Array(await res.arrayBuffer());
+  const files = {};
+  const names = [];
+  const big = [];
+  const small = unzipSync(zip, {
+    filter: (f) => {
+      names.push(f.name);
+      if (!tables.some((t) => f.name === `${t}.txt` || f.name.endsWith(`/${t}.txt`))) return false;
+      if (f.originalSize <= STREAM_BYTES) return true;
+      big.push(f.name);
+      return false;
+    }
+  });
+  for (const name in small) files[name] = (onChunk) => onChunk(small[name]);
+  for (const name of big) files[name] = (onChunk) => streamFile(zip, name, onChunk);
+  return { files, names, bytes: zip.length };
+}
+
+const TIMETABLE_FILES = ["routes", "trips", "stops", "stop_times", "calendar", "calendar_dates"];
+
 async function downloadZip(urls) {
   let lastErr;
   for (const url of urls) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "follow" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return unzipSync(new Uint8Array(await res.arrayBuffer()), {
-        filter: (f) => /(^|\/)(routes|trips|stops|stop_times|calendar|calendar_dates)\.txt$/.test(f.name)
-      });
+      return (await fetchZip(url, TIMETABLE_FILES)).files;
     } catch (err) {
       lastErr = new Error(`${url}: ${err.message}`);
     }
@@ -40,35 +62,59 @@ async function downloadZip(urls) {
   throw new FeedError(`Schedule download failed (${lastErr?.message})`, 502);
 }
 
-const utf8 = new TextDecoder();
+// Unzips one file piece by piece, so LA Metro bus's 300 MB stop_times.txt is never
+// in memory whole.
+function streamFile(zip, name, onChunk) {
+  const unzip = new Unzip((file) => {
+    if (file.name !== name) return;
+    file.ondata = (err, chunk) => {
+      if (err) throw err;
+      if (chunk.length) onChunk(chunk);
+    };
+    file.start();
+  });
+  unzip.register(UnzipInflate);
+  const step = 1 << 16;
+  for (let i = 0; i < zip.length; i += step) unzip.push(zip.subarray(i, i + step), i + step >= zip.length);
+}
 
 // Calls fn(row) for each CSV row, row being { column: value }-like via get(name).
-function eachRow(files, name, fn) {
+export function eachRow(files, name, fn) {
   const key = Object.keys(files).find((k) => k === name || k.endsWith(`/${name}`));
   if (!key) return;
-  const text = utf8.decode(files[key]).replace(/^﻿/, "");
+  const read = files[key];
   delete files[key]; // free the bytes as we go
-  let pos = 0;
+  const utf8 = new TextDecoder(); // drops a leading BOM
   let header = null;
+  let cells;
   const col = {};
-  while (pos < text.length) {
-    let end = text.indexOf("\n", pos);
-    if (end < 0) end = text.length;
-    let line = text.slice(pos, end);
-    pos = end + 1;
+  const get = (name) => {
+    const i = col[name];
+    return i == null ? "" : (cells[i] ?? "").trim();
+  };
+  const onLine = (line) => {
     if (line.endsWith("\r")) line = line.slice(0, -1);
-    if (!line) continue;
-    const cells = line.includes('"') ? splitQuoted(line) : line.split(",");
+    if (!line) return;
+    cells = line.includes('"') ? splitQuoted(line) : line.split(",");
     if (!header) {
       header = cells.map((c) => c.trim());
       header.forEach((h, i) => (col[h] = i));
-      continue;
+      return;
     }
-    fn((name) => {
-      const i = col[name];
-      return i == null ? "" : (cells[i] ?? "").trim();
-    });
-  }
+    fn(get);
+  };
+
+  let rest = ""; // a line cut off at the end of a chunk
+  read((chunk) => {
+    const text = rest + utf8.decode(chunk, { stream: true });
+    let pos = 0;
+    for (let end = text.indexOf("\n"); end >= 0; end = text.indexOf("\n", pos)) {
+      onLine(text.slice(pos, end));
+      pos = end + 1;
+    }
+    rest = text.slice(pos);
+  });
+  onLine(rest + utf8.decode());
 }
 
 function splitQuoted(line) {
@@ -115,14 +161,35 @@ function tidyName(s) {
     .replace(/ (And|Via|To|Of|At) /g, (w) => w.toLowerCase());
 }
 
+// The days each service runs.
+export function readCalendar(files) {
+  const calendar = [];
+  eachRow(files, "calendar.txt", (get) => {
+    calendar.push({
+      id: get("service_id"),
+      days: ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"].map((d) => get(d) === "1"),
+      start: get("start_date"),
+      end: get("end_date")
+    });
+  });
+  const exceptions = new Map(); // date -> Map(service -> add?)
+  eachRow(files, "calendar_dates.txt", (get) => {
+    const date = get("date");
+    if (!exceptions.has(date)) exceptions.set(date, new Map());
+    exceptions.get(date).set(get("service_id"), get("exception_type") === "1");
+  });
+  return { calendar, exceptions };
+}
+
 function parse(agencyId, files) {
   const agency = SCHEDULES[agencyId];
   const normTrip = agency.tripId || ((id) => id);
+  const normRoute = agency.routeId || ((id) => id);
 
   // routes
   const routes = {};
   eachRow(files, "routes.txt", (get) => {
-    routes[get("route_id")] = {
+    routes[normRoute(get("route_id"))] = {
       short: get("route_short_name"),
       desc: tidyName(get("route_long_name") || get("route_desc")),
       color: colour(get("route_color")),
@@ -134,29 +201,23 @@ function parse(agencyId, files) {
   // trips
   const tripIndex = new Map(); // trip id (as given and normalized) -> index
   const trips = []; // { id, route, service, headsign, dir }
-  const headsigns = {}; // "route|dir" -> { headsign: count }
   eachRow(files, "trips.txt", (get) => {
-    const t = { id: get("trip_id"), route: get("route_id"), service: get("service_id"), headsign: get("trip_headsign"), dir: get("direction_id") };
+    const t = { id: get("trip_id"), route: normRoute(get("route_id")), service: get("service_id"), headsign: get("trip_headsign"), dir: get("direction_id") };
     tripIndex.set(t.id, trips.length);
     tripIndex.set(normTrip(t.id), trips.length);
     trips.push(t);
-    if (t.headsign) {
-      const k = `${t.route}|${t.dir}`;
-      (headsigns[k] ??= {})[t.headsign] = (headsigns[k][t.headsign] || 0) + 1;
-    }
   });
-  for (const [k, counts] of Object.entries(headsigns)) {
-    const [route, dir] = k.split("|");
-    if (routes[route] && dir !== "") routes[route].to[dir] = tidyName(Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0]);
-  }
 
   // stops (stations and entrances aren't served by trips; platforms and stops are)
   const stopIndex = new Map(); // stop id -> index
   const stops = []; // { id, code, name, lat, lon }
+  const stations = new Map(); // station id -> [index of each platform]
   eachRow(files, "stops.txt", (get) => {
     const type = get("location_type");
     if (type && type !== "0") return;
     stopIndex.set(get("stop_id"), stops.length);
+    const parent = get("parent_station");
+    if (parent) stations.set(parent, [...(stations.get(parent) || []), stops.length]);
     stops.push({ id: get("stop_id"), code: get("stop_code"), name: tidyName(get("stop_name")), lat: Number(get("stop_lat")), lon: Number(get("stop_lon")) });
   });
 
@@ -178,10 +239,22 @@ function parse(agencyId, files) {
       else stTime = next;
     }
   };
+  // One copy of each name: a string cut out of a chunk of the file would keep the
+  // whole chunk in memory.
+  const names = new Map();
+  const shared = (name) => {
+    if (!names.has(name)) {
+      const copy = Buffer.from(name).toString();
+      names.set(copy, copy);
+    }
+    return names.get(name);
+  };
   eachRow(files, "stop_times.txt", (get) => {
     const trip = tripIndex.get(get("trip_id"));
     const stop = stopIndex.get(get("stop_id"));
     if (trip == null || stop == null) return;
+    // LA Metro leaves trip_headsign empty and puts the destination here
+    if (!trips[trip].headsign) trips[trip].headsign = shared(get("destination_code") || get("stop_headsign"));
     const time = seconds(get("departure_time") || get("arrival_time"));
     if (n === cap) grow();
     stTrip[n] = trip;
@@ -190,6 +263,18 @@ function parse(agencyId, files) {
     stTime[n] = Number.isFinite(time) ? time : -1;
     n++;
   });
+
+  // where each route + direction usually ends up
+  const headsigns = {}; // "route|dir" -> { headsign: count }
+  for (const t of trips) {
+    if (!t.headsign) continue;
+    const k = `${t.route}|${t.dir}`;
+    (headsigns[k] ??= {})[t.headsign] = (headsigns[k][t.headsign] || 0) + 1;
+  }
+  for (const [k, counts] of Object.entries(headsigns)) {
+    const [route, dir] = k.split("|");
+    if (routes[route] && dir !== "") routes[route].to[dir] = tidyName(Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0]);
+  }
 
   // order by trip, then sequence
   const order = new Uint32Array(n);
@@ -263,22 +348,7 @@ function parse(agencyId, files) {
     if (c >= 0) stopRows[fill[c]++] = i;
   }
 
-  // service calendar
-  const calendar = [];
-  eachRow(files, "calendar.txt", (get) => {
-    calendar.push({
-      id: get("service_id"),
-      days: ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"].map((d) => get(d) === "1"),
-      start: get("start_date"),
-      end: get("end_date")
-    });
-  });
-  const exceptions = new Map(); // date -> Map(service -> add?)
-  eachRow(files, "calendar_dates.txt", (get) => {
-    const date = get("date");
-    if (!exceptions.has(date)) exceptions.set(date, new Map());
-    exceptions.get(date).set(get("service_id"), get("exception_type") === "1");
-  });
+  const { calendar, exceptions } = readCalendar(files);
 
   const routeKey = (id) => {
     const s = routes[id]?.short || id;
@@ -296,6 +366,7 @@ function parse(agencyId, files) {
     tripIndex,
     stops,
     stopIndex,
+    stations,
     canonical,
     aliases,
     stopRoutes: stopRoutes.map((s) => [...s].sort(byRoute)),
@@ -381,9 +452,9 @@ export function localDate(unixSeconds) {
   return `${p.year}${p.month}${p.day}`;
 }
 
-const shiftDate = (date, days) => localDate(serviceDayStart(date) + 12 * 3600 + days * 86400);
+export const shiftDate = (date, days) => localDate(serviceDayStart(date) + 12 * 3600 + days * 86400);
 
-function servicesOn(g, date) {
+export function servicesOn(g, date) {
   const weekday = new Date(Date.UTC(+date.slice(0, 4), +date.slice(4, 6) - 1, +date.slice(6, 8))).getUTCDay();
   const on = new Set(g.calendar.filter((c) => c.days[weekday] && c.start <= date && date <= c.end).map((c) => c.id));
   for (const [service, add] of g.exceptions.get(date) || []) add ? on.add(service) : on.delete(service);
@@ -413,11 +484,13 @@ export async function stopsFile(agencyId) {
   return body;
 }
 
-function findStopIndex(g, stopId) {
+// The stops a map stop stands for: itself, or every platform of a station.
+function findStopIndexes(g, stopId) {
   const id = String(stopId);
+  if (g.stations.has(id)) return [...new Set(g.stations.get(id).map((i) => (g.canonical[i] >= 0 ? g.canonical[i] : i)))];
   let i = g.stopIndex.get(id);
   if (i == null && g.aliases[id] != null) i = g.stopIndex.get(g.aliases[id]);
-  return i == null ? null : g.canonical[i] >= 0 ? g.canonical[i] : i;
+  return i == null ? [] : [g.canonical[i] >= 0 ? g.canonical[i] : i];
 }
 
 // The service day a trip runs on: the one given, else the one (yesterday or today)
@@ -458,8 +531,8 @@ export async function tripSchedule(agencyId, tripId, { date = null, now = Math.f
 // Scheduled departures from a stop between `from` and `from + minutes`.
 export async function stopDepartures(agencyId, stopId, { from = Math.floor(Date.now() / 1000), minutes = 90, limit = 40 } = {}) {
   const g = await getStatic(agencyId);
-  const s = findStopIndex(g, stopId);
-  if (s == null) throw new FeedError(`No stop "${stopId}"`, 404);
+  const at = findStopIndexes(g, stopId);
+  if (!at.length) throw new FeedError(`No stop "${stopId}"`, 404);
   const until = from + minutes * 60;
   const today = localDate(from);
   const rows = [];
@@ -467,8 +540,7 @@ export async function stopDepartures(agencyId, stopId, { from = Math.floor(Date.
     const base = serviceDayStart(date);
     if (base > until || base + 48 * 3600 < from) continue;
     const services = servicesOn(g, date);
-    for (let k = g.stopOffsets[s]; k < g.stopOffsets[s + 1]; k++) {
-      const i = g.stopRows[k];
+    for (const i of at.flatMap((s) => [...g.stopRows.subarray(g.stopOffsets[s], g.stopOffsets[s + 1])])) {
       const time = base + g.tTime[i];
       if (g.tTime[i] < 0 || time < from || time > until) continue;
       if (i + 1 >= g.tTrip.length || g.tTrip[i + 1] !== g.tTrip[i]) continue; // last stop: arrivals only, nobody departs
@@ -484,5 +556,5 @@ export async function stopDepartures(agencyId, stopId, { from = Math.floor(Date.
       });
     }
   }
-  return { stopId: g.stops[s].id, departures: rows.sort((a, b) => a.time - b.time).slice(0, limit) };
+  return { stopId: g.stations.has(String(stopId)) ? String(stopId) : g.stops[at[0]].id, departures: rows.sort((a, b) => a.time - b.time).slice(0, limit) };
 }

@@ -9,11 +9,10 @@ const SCRIPTS = [
   "js/core/config.js",
   "js/core/util.js",
   "js/core/theme.js",
-  "js/core/feeds.js",
   "js/sources/agencies.js",
   "js/sources/schedule.js",
   "js/layers/stops.js",
-  "js/sources/swiftly.js",
+  "js/sources/predictions.js",
   "js/layers/vehicles.js",
   "js/layers/bikeshare.js",
   "js/app.js"
