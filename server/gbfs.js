@@ -1,5 +1,5 @@
 // server/gbfs.js
-// Bike share systems, from their GBFS feeds (public/data/bikeshare.json lists them).
+// Bike and scooter share systems, from their GBFS feeds (public/data/bikeshare.json lists them).
 // Fetched here, not in the browser, because many systems don't allow browser requests
 // from other sites, and so that every GBFS version comes out the same.
 import { readFileSync } from "node:fs";
@@ -31,23 +31,23 @@ async function getJson(url) {
   return res.json();
 }
 
-// Where a system's files are: named in gbfs.json (by language before version 3), or in one folder.
-async function fileUrl(system, name) {
-  if (system.gbfs.endsWith("/")) return `${system.gbfs}${name}.json`;
+// Where a system's files are, by name: listed in gbfs.json (by language before version 3),
+// or, for a folder, its two station files.
+async function fileUrls(system) {
+  if (system.gbfs.endsWith("/")) return Object.fromEntries(["station_information", "station_status"].map((name) => [name, `${system.gbfs}${name}.json`]));
   const { data = {} } = await cached(system.gbfs, INFO_CACHE_MS, () => getJson(system.gbfs));
   const feeds = data.feeds || data.en?.feeds || Object.values(data)[0]?.feeds || [];
-  const url = feeds.find((f) => f.name === name)?.url;
-  if (!url) throw new FeedError(`The system has no ${name} feed`, 502);
-  return url;
+  return Object.fromEntries(feeds.map((f) => [f.name, f.url]));
 }
-
-const stationsIn = async (system, file) => (await getJson(await fileUrl(system, file))).data?.stations || [];
 
 // Version 3 gives text as [{ text, language }].
 const text = (t) => (Array.isArray(t) ? (t.find((x) => /^en/i.test(x.language)) || t[0])?.text : t) || "";
 
 // Every version's "yes" unless it says no: true, 1 or left out.
 const yes = (v) => v !== false && v !== 0;
+
+// A time in seconds, or a date in version 3.
+const seconds = (t) => (typeof t === "string" ? Math.floor(Date.parse(t) / 1000) : t) || null;
 
 function station(info, s = {}) {
   const types = s.num_bikes_available_types; // not every system says (BCycle does)
@@ -61,19 +61,72 @@ function station(info, s = {}) {
     bikes: Number(s.num_bikes_available ?? s.num_vehicles_available) || 0,
     docks: Number(s.num_docks_available) || 0,
     types: types && typeof types === "object" && !Array.isArray(types) ? types : {},
-    // seconds, or a date in version 3
-    reported: typeof s.last_reported === "string" ? Math.floor(Date.parse(s.last_reported) / 1000) || null : s.last_reported || null
+    reported: seconds(s.last_reported)
   };
 }
 
-// A system's stations with live bike and dock counts.
-export async function bikeStations(id) {
-  if (!Object.hasOwn(BIKE_SYSTEMS, id)) throw new FeedError(`Unknown bike share system "${id}"`, 404);
-  const system = BIKE_SYSTEMS[id];
+// What a vehicle counts as on the map, from its type's form_factor. Version 1 has no types, only bikes.
+function rideKind(type) {
+  const form = type?.form_factor || "bicycle";
+  if (form.startsWith("scooter") || form === "moped") return "scooter";
+  return form.endsWith("bicycle") ? "bike" : null; // null: cars and the like, which aren't shown
+}
+
+const appLink = (url) => (/^https:\/\//i.test(url || "") ? url : null);
+
+// A bike or scooter parked on the street.
+function ride(v, type) {
+  const uris = v.rental_uris || {};
+  return {
+    id: String(v.vehicle_id ?? v.bike_id),
+    kind: rideKind(type),
+    electric: /^electric/.test(type?.propulsion_type || ""),
+    lat: v.lat,
+    lon: v.lon,
+    range: Number.isFinite(v.current_range_meters) ? v.current_range_meters : null,
+    // a link that works on every phone, if there is one
+    rent: appLink(uris.web) || (uris.ios === uris.android ? appLink(uris.ios) : null)
+  };
+}
+
+const placed = (x) => Number.isFinite(x.lat) && Number.isFinite(x.lon);
+
+async function systemStations(id, urls) {
+  if (!urls.station_information || !urls.station_status) return [];
+  const list = async (url) => (await getJson(url)).data?.stations || [];
   const [info, status] = await Promise.all([
-    cached(`${id}:info`, INFO_CACHE_MS, () => stationsIn(system, "station_information")),
-    cached(`${id}:status`, STATUS_CACHE_MS, () => stationsIn(system, "station_status"))
+    cached(`${id}:info`, INFO_CACHE_MS, () => list(urls.station_information)),
+    cached(`${id}:status`, STATUS_CACHE_MS, () => list(urls.station_status))
   ]);
   const byId = new Map(status.map((s) => [String(s.station_id), s]));
-  return { stations: info.filter((i) => Number.isFinite(i.lat) && Number.isFinite(i.lon)).map((i) => station(i, byId.get(String(i.station_id)))) };
+  return info.filter(placed).map((i) => station(i, byId.get(String(i.station_id))));
+}
+
+// Parked vehicles free to rent. Ones at a station are already in its count.
+async function systemRides(id, urls) {
+  const url = urls.vehicle_status || urls.free_bike_status; // renamed in version 3
+  if (!url) return { vehicles: [], updated: null };
+  const [types, status] = await Promise.all([
+    urls.vehicle_types ? cached(`${id}:types`, INFO_CACHE_MS, async () => (await getJson(urls.vehicle_types)).data?.vehicle_types || []) : [],
+    cached(`${id}:vehicles`, STATUS_CACHE_MS, () => getJson(url))
+  ]);
+  const byId = new Map(types.map((t) => [String(t.vehicle_type_id), t]));
+  const vehicles = (status.data?.vehicles || status.data?.bikes || [])
+    .filter((v) => placed(v) && !v.station_id && !v.is_reserved && !v.is_disabled)
+    .map((v) => ride(v, byId.get(String(v.vehicle_type_id))))
+    .filter((v) => v.kind);
+  return { vehicles, updated: seconds(status.last_updated) };
+}
+
+// A system's stations with live bike and dock counts, and its bikes and scooters parked
+// without one. Most systems have only one of the two.
+export async function bikeShare(id) {
+  if (!Object.hasOwn(BIKE_SYSTEMS, id)) throw new FeedError(`Unknown bike share system "${id}"`, 404);
+  const urls = await fileUrls(BIKE_SYSTEMS[id]);
+  const has = (...names) => names.every((name) => urls[name]);
+  if (!has("station_information", "station_status") && !has("vehicle_status") && !has("free_bike_status")) {
+    throw new FeedError("The system has no station or vehicle feeds", 502);
+  }
+  const [stations, rides] = await Promise.all([systemStations(id, urls), systemRides(id, urls)]);
+  return { stations, ...rides };
 }

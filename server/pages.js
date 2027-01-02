@@ -26,7 +26,7 @@ const FEED_PAGES = {
     ]
   }
 };
-const TABS = { "/agencies": "Agencies", "/bikeshare": "Bike share", "/feeds/realtime": "Realtime (GTFS-RT)", "/feeds/schedules": "Schedules (GTFS)" };
+const TABS = { "/agencies": "Agencies", "/bikeshare": "Bikes & scooters", "/feeds/realtime": "Realtime (GTFS-RT)", "/feeds/schedules": "Schedules (GTFS)" };
 const tabsFor = (page) => Object.entries(TABS).map(([href, name]) => ({ name, href, active: href === page }));
 
 const pages = Router();
@@ -125,13 +125,13 @@ pages.get(["/agencies/:agency", "/agencies/:agency/:section", "/agencies/:agency
 // The systems in public/data/bikeshare.json: /bikeshare lists them, /bikeshare/{id} shows one.
 // =========================
 
-const bikeCard = ([id, s]) => ({ name: s.name, href: `/bikeshare/${id}`, website: s.website, color: s.color, logo: logo(s.logo), icon: "mdi-bike" });
+const bikeCard = ([id, s]) => ({ name: s.name, href: `/bikeshare/${id}`, website: s.website, color: s.color, logo: logo(s.logo), icon: s.kinds?.includes("scooter") ? "mdi-scooter" : "mdi-bike" });
 
 function bikeList(res, status = 200, notice = null) {
   res.status(status).render("agencies", {
-    title: "Bike share · LA Transit Live",
-    heading: "Bike share",
-    intro: "Pick a system to see its stations and how many bikes and docks are free.",
+    title: "Bikes & scooters · LA Transit Live",
+    heading: "Bikes & scooters",
+    intro: "Pick a system to see where its bikes and scooters are right now.",
     tabs: tabsFor("/bikeshare"),
     cards: Object.entries(BIKE_SYSTEMS).map(bikeCard),
     notice
@@ -147,7 +147,7 @@ pages.get("/bikeshare/:system", (req, res) => {
   res.render("agency", {
     title: `${system.name} · LA Transit Live`,
     agency: bikeCard([id, system]),
-    back: { name: "All bike share", href: "/bikeshare" },
+    back: { name: "All bikes & scooters", href: "/bikeshare" },
     script: "bikeshare",
     page: embed({ id, agency: { name: system.name, color: system.color, lines: {} } })
   });

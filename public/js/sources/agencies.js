@@ -17,7 +17,8 @@ const KINDS = {
   lightrail: { label: "Light rail", icon: "mdi-tram" },
   rail: { label: "Commuter rail", icon: "mdi-train" },
   bus: { label: "Bus", icon: "mdi-bus" },
-  bike: { label: "Bike", icon: "mdi-bike" }
+  bike: { label: "Bike", icon: RIDES.bike.icon },
+  scooter: { label: "Scooter", icon: RIDES.scooter.icon }
 };
 
 function routeKind(mode, code) {

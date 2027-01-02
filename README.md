@@ -1,7 +1,7 @@
 # Metro Map for LA
 
 A live map of LA Metro trains and buses, buses from a dozen other Southern
-California agencies, their stops and schedules, and Metro Bike Share stations.
+California agencies, their stops and schedules, Metro Bike Share stations, and Veo bikes and scooters.
 
 - **Every agency**, LA Metro included, comes from its GTFS-realtime feeds
   (vehicle positions and trip updates) and its static GTFS. No Swiftly API and no
@@ -70,11 +70,13 @@ California agencies, their stops and schedules, and Metro Bike Share stations.
   and Dark (remembered). Bootstrap's own dark theme covers the panels, and the
   map uses the same keyless OpenStreetMap tiles, inverted with a CSS filter, so
   dark mode needs no API key either.
-- **Bike share** systems have their own list, [`public/data/bikeshare.json`](public/data/bikeshare.json),
+- **Bike and scooter share** systems have their own list, [`public/data/bikeshare.json`](public/data/bikeshare.json),
   their own section in the map panel and their own pages at `/bikeshare`. **Adding a system**
   is one new entry there with its GBFS address (`gbfs.json`, or the folder its files are
-  in). The server reads the feeds (`server/gbfs.js`, GBFS 1 to 3). For now that's
-  [Metro Bike Share](https://bikeshare.metro.net/about/data).
+  in). The server reads the feeds (`server/gbfs.js`, GBFS 1 to 3): stations with live counts,
+  and bikes and scooters parked without a station. For now that's
+  [Metro Bike Share](https://bikeshare.metro.net/about/data) and [Veo](https://www.veoride.com)
+  (Santa Monica and nearby).
 - Each layer can be switched on or off from the panel; the choice is remembered.
 
 Built with [Leaflet](https://leafletjs.com/) and [Material Design Icons](https://pictogrammers.com/library/mdi/) on [OpenStreetMap](https://www.openstreetmap.org/) tiles (no API key) and [Bootstrap 5](https://getbootstrap.com/),
@@ -116,7 +118,7 @@ test/              API tests (node --test)
 | `server/gtfs-static.js` | Agencies' static GTFS: stops, trip timetables, scheduled departures |
 | `server/rail-lines.js` | Works out the rail lines to draw from GTFS shapes |
 | `server/explore.js` | What the agency pages show: schedules and live data joined |
-| `server/gbfs.js` | Bike share systems' GBFS feeds |
+| `server/gbfs.js` | Bike and scooter share systems' GBFS feeds |
 | `server/status.js` | Feed checks for the status pages |
 | `public/feeds/` | Script and styles for the feed status pages |
 | `server/pages.js` | The pages' routes and what they pass to their templates |
@@ -140,6 +142,6 @@ test/              API tests (node --test)
 | `public/js/layers/lines.js` | Rail lines layer |
 | `public/js/layers/stops.js` | Stops layer, stop arrivals board, the selected trip's stops on the map |
 | `public/js/layers/vehicles.js` | Train and bus markers, trip updates, trip panel |
-| `public/js/layers/bikeshare.js` | Bike share stations and popups, a layer per system |
+| `public/js/layers/bikeshare.js` | Bike share stations, parked bikes and scooters, and their popups, a layer per system |
 | `public/js/app.js` | Map setup, layer toggles, start-up |
 | `scripts/build_stops.py` | Rebuilds `public/data/stops.json` from Metro's GTFS |
