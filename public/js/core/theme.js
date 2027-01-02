@@ -2,7 +2,7 @@
 // THEME
 // Light and dark mode for the Bootstrap UI and the map. The header button
 // cycles System -> Light -> Dark; the choice is remembered. "System" follows the
-// device's setting and changes with it. The inline script in index.html applies
+// device's setting and changes with it. The inline script in views/partials/head.html applies
 // the saved choice before anything draws, so there's no flash.
 // =========================
 

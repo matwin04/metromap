@@ -51,8 +51,8 @@ California agencies, their stops and schedules, and Metro Bike Share stations.
   timetable when there's no prediction at all. Stop boards add scheduled
   departures that have no prediction yet. LA Metro bus's timetable is 300 MB unzipped, so it
   is read in pieces; the first request after a cold start takes about 5 seconds.
-- **Feed status**: [`/feeds/realtime.html`](public/feeds/realtime.html) and
-  [`/feeds/schedules.html`](public/feeds/schedules.html) check every feed and
+- **Feed status**: `/feeds/realtime` and
+  `/feeds/schedules` check every feed and
   color it green (working), yellow (up, but old, empty, not matching or about to
   expire) or red (down). The checks are in `server/status.js`, at
   `/api/status/{agency}/{realtime|schedule}`.
@@ -83,15 +83,17 @@ npm start        # http://localhost:8088 (PORT to change it)
 npm test         # API tests, offline (feeds and timetables are stubbed)
 ```
 
-On Vercel, `vercel.json` serves `public/` from the CDN and sends `/api/*` to
-`main.js`.
+On Vercel, `vercel.json` serves `/public/*` from the CDN and sends everything
+else (pages and `/api/*`) to `main.js`.
 
 ## Layout
 
 ```
 main.js            Express server (Vercel entry): the site + /api/*
 server/            server modules
-public/            everything the browser gets (served as-is, no build step)
+views/             pages, as Handlebars templates (.html), rendered with res.render
+  partials/        shared pieces, such as the <head>
+public/            files the browser fetches, served as-is at /public (no build step)
   data/            agencies.json (hand-edited), stops.json (generated)
   js/core/         config, helpers, theme
   js/sources/      where predictions and schedules come from
@@ -108,8 +110,11 @@ test/              API tests (node --test)
 | `server/gtfs-static.js` | Agencies' static GTFS: stops, trip timetables, scheduled departures |
 | `server/rail-lines.js` | Works out the rail lines to draw from GTFS shapes |
 | `server/status.js` | Feed checks for the status pages |
-| `public/feeds/` | Feed status pages: realtime and schedules |
-| `public/index.html` | Page markup and the layer panel |
+| `public/feeds/` | Script and styles for the feed status pages |
+| `server/pages.js` | The pages' routes and what they pass to their templates |
+| `views/index.html` | The map page and its layer panel |
+| `views/feeds.html` | Feed status page, used for both realtime and schedules |
+| `views/partials/head.html` | `<head>` contents every page shares |
 | `public/css/main.css` | Map, marker and panel styles on top of Bootstrap, light and dark |
 | `public/data/agencies.json` | Every agency: names, colours, logos, feed URLs |
 | `public/data/stops.json` | Metro stop names, locations, lines and headsigns (generated) |

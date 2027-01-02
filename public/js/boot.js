@@ -23,7 +23,7 @@ let AGENCY_DATA = {};
 
 (async () => {
   try {
-    const res = await fetch("data/agencies.json");
+    const res = await fetch("/public/data/agencies.json");
     if (!res.ok) throw new Error(`data/agencies.json: HTTP ${res.status}`);
     AGENCY_DATA = (await res.json()).agencies;
   } catch (err) {
@@ -33,7 +33,7 @@ let AGENCY_DATA = {};
   }
   for (const src of SCRIPTS) {
     const script = document.createElement("script");
-    script.src = src;
+    script.src = `/public/${src}`;
     script.async = false; // run in list order
     document.body.append(script);
   }

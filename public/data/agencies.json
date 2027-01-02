@@ -128,7 +128,8 @@
       },
       "static": [
         "https://foothilltransit.rideralerts.com/myStop/GTFS-Zip.ashx"
-      ]
+      ],
+      "tripIdSuffix": "-v[0-9A-F]+(-a\\d+)?$"
     },
     "octa": {
       "type": "gtfs-rt",

@@ -179,7 +179,7 @@ test("decodes Foothill vehicles and trip updates", async () => {
   assert.equal(v.vehicle.id, "1700-a2");
   assert.equal(v.vehicle.label, "1700");
   assert.equal(v.trip.routeId, "20280");
-  assert.ok(v.trip.tripId.startsWith("t4BF-b2753-sl7"));
+  assert.equal(v.trip.tripId, "t4BF-b2753-sl7"); // "-v50-a2" dropped
   assert.equal(typeof v.timestamp, "number");
   assert.ok(Math.abs(v.position.latitude - 34.0055) < 0.001);
 
@@ -275,24 +275,24 @@ test("unknown agencies and feeds are 404s, upstream failures 502s", async () => 
 
 test("serves the site but not the server code", async () => {
   assert.equal((await get("/")).status, 200);
-  for (const file of ["/js/boot.js", "/js/core/config.js", "/js/core/theme.js", "/css/main.css", "/img/rail.svg", "/data/stops.json"]) {
+  for (const file of ["/public/js/boot.js", "/public/js/core/config.js", "/public/css/main.css", "/public/img/rail.svg", "/public/data/stops.json"]) {
     assert.equal((await get(file)).status, 200, file);
   }
-  for (const file of ["/gtfsrt.js", "/server/gtfsrt.js", "/main.js", "/package.json", "/public/index.html"]) {
+  for (const file of ["/gtfsrt.js", "/server/gtfsrt.js", "/main.js", "/package.json", "/views/index.html", "/public/../main.js"]) {
     assert.equal((await get(file)).status, 404, file);
   }
 });
 
-test("index.html's boot script loads every script in public/js", async () => {
+test("the map's boot script loads every script in public/js", async () => {
   const { readdir } = await import("node:fs/promises");
-  const boot = await (await get("/js/boot.js")).text();
+  const boot = await (await get("/public/js/boot.js")).text();
   const files = (await readdir(new URL("../public/js", import.meta.url), { recursive: true })).filter((f) => f.endsWith(".js") && f !== "boot.js");
   for (const f of files) assert.ok(boot.includes(`"js/${f}"`), `boot.js doesn't load js/${f}`);
-  for (const [, src] of boot.matchAll(/"(js\/[^"]+\.js)"/g)) assert.equal((await get(`/${src}`)).status, 200, src);
+  for (const [, src] of boot.matchAll(/"(js\/[^"]+\.js)"/g)) assert.equal((await get(`/public/${src}`)).status, 200, src);
 });
 
 test("agencies.json is the one agency list, for the server and the browser", async () => {
-  const res = await get("/data/agencies.json");
+  const res = await get("/public/data/agencies.json");
   assert.equal(res.status, 200);
   const { agencies } = await res.json();
   const { AGENCIES } = await import("../server/agencies.js");
@@ -307,12 +307,13 @@ test("agencies.json is the one agency list, for the server and the browser", asy
       assert.ok(a.realtime.vehicles && a.realtime.trips && a.static.length, `${id}: feed URLs`);
     }
   }
+  for (const id of ["t898-b162BC-sl2-v4B", "t898-b162BC-sl2-v50-a2", "t898-b162BC-sl2"]) assert.equal(AGENCIES.foothill.tripId(id), "t898-b162BC-sl2");
   assert.ok(agencies.bikeshare.gbfs);
   for (const line of Object.values(agencies.rail.lines)) assert.ok(line.name && line.icon, "rail lines");
 });
 
 test("nothing uses Swiftly or a WebSocket any more", async () => {
-  assert.doesNotMatch(await (await get("/data/agencies.json")).text(), /wss:|swiftly/i);
+  assert.doesNotMatch(await (await get("/public/data/agencies.json")).text(), /wss:|swiftly/i);
   assert.equal((await get("/api/swiftly?path=real-time/lametro/predictions")).status, 404);
 });
 
@@ -363,14 +364,19 @@ test("timetables too big to unzip at once are read in pieces", async () => {
 
 test("feed checks say what's working, doubtful and down", async () => {
   const rt = await (await get("/api/status/octa/realtime")).json();
-  assert.equal(rt.level, "down"); // alerts aren't stubbed
+  assert.equal(rt.level, "warn"); // alerts aren't stubbed, and the map can do without them
   assert.deepEqual(rt.checks.map((c) => [c.feed, c.level]), [["vehicles", "ok"], ["trips", "ok"], ["alerts", "down"]]);
   assert.match(rt.checks[2].detail, /404/);
 
-  // Foothill's two feeds name trips differently, so nothing matches
-  const foot = await (await get("/api/status/foothill/realtime")).json();
-  assert.equal(foot.checks[0].level, "warn");
-  assert.match(foot.checks[0].detail, /none match a trip update/);
+  assert.equal((await (await get("/api/status/foothill/realtime")).json()).checks[0].level, "ok");
+  // vehicles whose trips aren't in the trip updates get no predictions
+  const trips = feeds["protoBuf/TripUpdates.aspx"];
+  feeds["protoBuf/TripUpdates.aspx"] = encode([{ id: "x", tripUpdate: { trip: { tripId: "other" } } }]);
+  clearCache();
+  const unmatched = await (await get("/api/status/octa/realtime")).json();
+  feeds["protoBuf/TripUpdates.aspx"] = trips;
+  assert.equal(unmatched.checks[0].level, "warn");
+  assert.match(unmatched.checks[0].detail, /none match a trip update/);
 
   const ok = await (await get("/api/status/rail/schedule")).json();
   assert.equal(ok.level, "ok");
@@ -379,5 +385,21 @@ test("feed checks say what's working, doubtful and down", async () => {
   assert.equal(old.level, "down");
   assert.match(old.checks[0].detail, /expired/);
   assert.equal((await get("/api/status/nope/realtime")).status, 404);
-  for (const page of ["realtime.html", "schedules.html", "feeds.js", "feeds.css"]) assert.equal((await get(`/feeds/${page}`)).status, 200, page);
+});
+
+test("pages render from views, and every file they link to exists", async () => {
+  const pages = { "/": "LA Transit Live", "/feeds/realtime": "Realtime feeds", "/feeds/schedules": "Schedule feeds" };
+  for (const [url, title] of Object.entries(pages)) {
+    const res = await get(url);
+    assert.equal(res.status, 200, url);
+    assert.match(res.headers.get("content-type"), /text\/html/);
+    const html = await res.text();
+    assert.ok(html.includes(`<title>${title}`), url);
+    assert.doesNotMatch(html, /\{\{/);
+    const files = [...html.matchAll(/(?:href|src)="(\/[^"]*)"/g)].map((m) => m[1]);
+    assert.ok(files.length > 3);
+    for (const file of files) assert.equal((await get(file)).status, 200, `${url} -> ${file}`);
+  }
+  assert.match(await (await get("/feeds/schedules")).text(), /active" href="\/feeds\/schedules" aria-current="page"/);
+  assert.ok((await get("/feeds/realtime.html")).url.endsWith("/feeds/realtime"));
 });

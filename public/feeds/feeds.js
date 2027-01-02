@@ -1,4 +1,4 @@
-// Feed check pages: realtime.html and schedules.html. Asks the server to check one
+// Feed check pages (views/feeds.html): /feeds/realtime and /feeds/schedules. Asks the server to check one
 // agency at a time (/api/status/{agency}/{realtime|schedule}, server/status.js) and
 // colours each feed by the level it gets back.
 
@@ -118,7 +118,7 @@ async function checkAll() {
 
 (async () => {
   try {
-    const res = await fetch("../data/agencies.json");
+    const res = await fetch("/public/data/agencies.json");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     agencies = Object.entries((await res.json()).agencies).filter(([, a]) => a.type === "gtfs-rt");
   } catch (err) {

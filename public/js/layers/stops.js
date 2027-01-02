@@ -283,15 +283,15 @@ function closeStopPanel({ keepPanel = false } = {}) {
 
 function stopArrivals(stop, now) {
   const rows = [];
-  for (const key in tripUpdates) {
-    if (!key.startsWith(`${stop.mode}:`)) continue;
-    const tu = tripUpdates[key];
+  for (const tu of Object.values(tripUpdates)) {
+    if (tu.mode !== stop.mode) continue;
     if (tu.relationship === "CANCELED") continue;
     const s = tu.stops.find((x) => stopMatches(stop.mode, stop.id, x.stopId) && x.time >= now - 30);
     if (!s) continue;
     const route = routeFor(stop.mode, tu.routeId);
     if (!route) continue;
-    rows.push({ key, vehicleId: tu.vehicleId ?? key.slice(stop.mode.length + 1), route, stop: s, headsign: tripHeadsign(stop.mode, { ...tu, directionId: tu.directionId ?? vehicles[key]?.data.vehicle?.trip?.directionId }, route) });
+    const key = tu.vehicleId ? `${stop.mode}:${tu.vehicleId}` : findVehicleByTrip(stop.mode, tu.tripId); // the bus on this trip, or due to run it
+    rows.push({ key, tripId: tu.tripId, vehicleId: tu.vehicleId, route, stop: s, headsign: tripHeadsign(stop.mode, { ...tu, directionId: tu.directionId ?? vehicles[key]?.data.vehicle?.trip?.directionId }, route) });
   }
   return rows.sort((a, b) => a.stop.time - b.stop.time).slice(0, MAX_ARRIVALS);
 }
