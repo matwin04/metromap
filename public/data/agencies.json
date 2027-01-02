@@ -2,19 +2,26 @@
   "$comment": "Every agency on the map. Read by the server (server/agencies.js) and the browser (public/js/boot.js); scripts/build_stops.py reads metro.static. type: metro (LA Metro WebSockets + Swiftly), gtfs-rt (decoded by the server at /api/gtfsrt/{id}/…), gbfs (bike share). logo: Wikimedia Commons file, null when Commons has none. predictions: where stop boards and trip panels get predicted times, swiftly (api.goswift.ly, agency key in swiftly; the agency's own trip updates and timetable are the fallback) or gtfs-rt (the agency's own trip updates). color: used where the GTFS has no route colour. tripIdSuffix / routeIdPrefix: regexes stripped from realtime trip / route ids.",
   "agencies": {
     "metro": {
-      "type": "gtfs",
+      "type": "metro",
       "name": "LA Metro",
       "website": "https://www.metro.net",
       "color": "#E16710",
       "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/LAMetroLogo.svg",
       "realtime": {
-          "vehicles": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~rail~rt&feed_type=vehicle",
-          "trips": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~rail~rt&feed_type=trip"
+        "rail": {
+          "vehicles": "wss://api.metro.net/ws/LACMTA_Rail/vehicle_positions",
+          "trips": "wss://api.metro.net/ws/LACMTA_Rail/trip_updates"
+        },
+        "bus": {
+          "vehicles": "wss://api.metro.net/ws/LACMTA/vehicle_positions",
+          "trips": "wss://api.metro.net/ws/LACMTA/trip_updates"
+        }
       },
-      "static": [
-        "https://gitlab.com/LACMTA/gtfs_rail/-/raw/master/gtfs_rail.zip"
-      ],
-      "predictions": "gtfs-rt",
+      "static": {
+        "rail": "https://gitlab.com/LACMTA/gtfs_rail/-/raw/master/gtfs_rail.zip",
+        "bus": "https://gitlab.com/LACMTA/gtfs_bus/-/raw/master/gtfs_bus.zip"
+      },
+      "predictions": "swiftly",
       "swiftly": {
         "rail": "lametro-rail",
         "bus": "lametro"
@@ -103,8 +110,8 @@
       "website": "https://foothilltransit.org",
       "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/Foothill_Transit_Logo.svg",
       "realtime": {
-        "vehicles": "https://gtfs-rt.myavail.cloud/GtfsProtoBuf?FeedLabel=Foothill&FeedType=VehiclePositions",
-        "trips": "https://gtfs-rt.myavail.cloud/GtfsProtoBuf?FeedLabel=Foothill&FeedType=TripUpdates",
+        "vehicles": "https://foothill_3rdparty.rideralerts.com/myStop/GTFS-Realtime.ashx?&Type=VehiclePosition",
+        "trips": "https://foothill_3rdparty.rideralerts.com/myStop/GTFS-Realtime.ashx?Type=TripUpdate",
         "alerts": "https://foothill_3rdparty.rideralerts.com/myStop/GTFS-Realtime.ashx?Type=Alerts"
       },
       "static": [
@@ -143,7 +150,8 @@
         "alerts": "https://rt.pasadenatransit.net/rtt/public/utility/gtfsrealtime.aspx/alert"
       },
       "static": [
-        "https://rt.pasadenatransit.net/rtt/public/utility/gtfs.aspx"
+        "https://rt.pasadenatransit.net/rtt/public/utility/gtfs.aspx",
+        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-pasadena-transit-gtfs-41.zip?alt=media"
       ]
     },
     "ladot": {
@@ -174,26 +182,13 @@
       "website": "https://www.bigbluebus.com",
       "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/Big_Blue_Bus_Logo.svg",
       "realtime": {
-        "vehicles": "https://cleverapi.bigbluebus.com/gtfsrt/vehicles",
-        "trips": "https://cleverapi.bigbluebus.com/gtfsrt/trips",
-        "alerts": "https://cleverapi.bigbluebus.com/gtfsrt/alerts"
+        "vehicles": "https://gtfs.bigbluebus.com/vehiclepositions.bin",
+        "trips": "https://gtfs.bigbluebus.com/tripupdates.bin",
+        "alerts": "https://gtfs.bigbluebus.com/alerts.bin"
       },
       "static": [
         "https://gtfs.bigbluebus.com/current.zip",
         "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-big-blue-bus-gtfs-37.zip?alt=media"
-      ]
-    },
-    "culvercity":{
-      "type":"gtfs-rt",
-      "predictions":"gtfs-rt",
-      "name":"Culver City Bus",
-      "color":"#025e00",
-      "realtime":{
-        "vehicles":"https://nextccbus.org/gtfsrt/vehicles",
-        "trips":"https://nextccbus.org/gtfsrt/trips"
-      },
-      "static":[
-        "https://web.culvercity.org/gtfs/gtfsexport.zip"
       ]
     },
     "longbeach": {
@@ -300,15 +295,6 @@
         "https://citycommbus.com/gtfs",
         "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-commerce-municipal-bus-lines-gtfs-994.zip?alt=media"
       ]
-    },
-    "metrolink":{
-      "type":"gtfs-rt",
-      "predictions":"gtfs-rt",
-      "name":"metrolink",
-      "realtime":{
-        "vehicles":"https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metrolinktrains~rt&feed_type=vehicle",
-        "trips":"https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metrolinktrains~rt&feed_type=trip"
-      }
     },
     "beachcities": {
       "type": "gtfs-rt",
