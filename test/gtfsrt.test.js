@@ -308,7 +308,7 @@ test("agencies.json is the one agency list, for the server and the browser", asy
     }
   }
   for (const id of ["t898-b162BC-sl2-v4B", "t898-b162BC-sl2-v50-a2", "t898-b162BC-sl2"]) assert.equal(AGENCIES.foothill.tripId(id), "t898-b162BC-sl2");
-  assert.ok(agencies.bikeshare.gbfs);
+  assert.equal(agencies.bikeshare, undefined); // bike share has its own list, bikeshare.json
   for (const line of Object.values(agencies.rail.lines)) assert.ok(line.name && line.icon, "rail lines");
 });
 

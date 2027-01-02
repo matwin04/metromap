@@ -26,6 +26,8 @@ function formatGtfsTime(hms) {
   return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+const MPS_TO_MPH = 2.23694;
+
 function formatSpeed(metersPerSecond) {
   return metersPerSecond != null ? `${Math.round(metersPerSecond * MPS_TO_MPH)} mph` : "—";
 }

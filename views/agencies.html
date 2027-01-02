@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    {{> head}}
+    <link rel="stylesheet" href="/public/css/main.css" />
+    <link rel="stylesheet" href="/public/feeds/feeds.css" />
+    <link rel="stylesheet" href="/public/agencies/agencies.css" />
+  </head>
+
+  <body class="feeds-page agencies-page">
+    <main class="container">
+      <header class="d-flex align-items-center gap-2">
+        <h1>{{heading}}</h1>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Change theme"></button>
+      </header>
+
+      {{> tabs}}
+
+      {{#if notice}}<p class="notice" role="alert">{{notice}}</p>{{/if}}
+      <p>{{intro}}</p>
+
+      <ul class="agency-grid">
+        {{#each cards}}
+        <li>
+          <a class="agency-card" href="{{href}}">
+            {{> logo}}
+            <span>{{name}}</span>
+          </a>
+        </li>
+        {{/each}}
+      </ul>
+    </main>
+    <script>const THEME_STORAGE_KEY = "metromap.theme"; // same choice as the map</script>
+    <script src="/public/js/core/theme.js"></script>
+  </body>
+</html>

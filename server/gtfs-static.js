@@ -157,7 +157,7 @@ function metres(a, b) {
 }
 
 // ALL CAPS names ("HASTER-ORANGEWOOD") read better in title case.
-function tidyName(s) {
+export function tidyName(s) {
   if (!s || s !== s.toUpperCase() || !/[A-Z]/.test(s)) return s;
   return s
     .toLowerCase()
@@ -222,8 +222,10 @@ function parse(agencyId, files) {
   const stopIndex = new Map(); // stop id -> index
   const stops = []; // { id, code, name, lat, lon }
   const stations = new Map(); // station id -> [index of each platform]
+  const stationNames = new Map(); // station id -> name
   eachRow(files, "stops.txt", (get) => {
     const type = get("location_type");
+    if (type === "1") stationNames.set(get("stop_id"), tidyName(get("stop_name")));
     if (type && type !== "0") return;
     stopIndex.set(get("stop_id"), stops.length);
     const parent = get("parent_station");
@@ -405,6 +407,7 @@ function parse(agencyId, files) {
     stops,
     stopIndex,
     stations,
+    stationNames,
     canonical,
     aliases,
     stopRoutes: stopRoutes.map((s) => [...s].sort(byRoute)),
@@ -533,7 +536,7 @@ export async function linesFile(agencyId) {
 }
 
 // The stops a map stop stands for: itself, or every platform of a station.
-function findStopIndexes(g, stopId) {
+export function findStopIndexes(g, stopId) {
   const id = String(stopId);
   if (g.stations.has(id)) return [...new Set(g.stations.get(id).map((i) => (g.canonical[i] >= 0 ? g.canonical[i] : i)))];
   let i = g.stopIndex.get(id);
