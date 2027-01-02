@@ -72,6 +72,8 @@ const gbfs = {
       bikes: [
         { bike_id: "a", lat: 34.06, lon: -118.44, is_reserved: false, is_disabled: false, vehicle_type_id: "3", current_range_meters: 32775, rental_uris: { android: "https://veo.test/?n=1", ios: "https://veo.test/?n=1" } },
         { bike_id: "b", lat: 34.01, lon: -118.47, is_reserved: false, is_disabled: false, vehicle_type_id: "1", rental_uris: { android: "javascript:1", ios: "javascript:1" } },
+        { bike_id: "b2", lat: 34.02, lon: -118.48, vehicle_type_id: "1" },
+        { bike_id: "shenzhen", lat: 22.8, lon: 113.93, is_reserved: false, is_disabled: false, vehicle_type_id: "1" },
         { bike_id: "reserved", lat: 34.01, lon: -118.47, is_reserved: true, is_disabled: false, vehicle_type_id: "1" },
         { bike_id: "broken", lat: 34.01, lon: -118.47, is_reserved: false, is_disabled: true, vehicle_type_id: "1" },
         { bike_id: "docked", lat: 34.01, lon: -118.47, station_id: "7", vehicle_type_id: "3" },
@@ -200,7 +202,8 @@ test("bikes and scooters without stations: only the ones free to rent", async ()
   assert.equal(veo.updated, 1798872325);
   assert.deepEqual(veo.vehicles, [
     { id: "a", kind: "bike", electric: true, lat: 34.06, lon: -118.44, range: 32775, rent: "https://veo.test/?n=1" },
-    { id: "b", kind: "scooter", electric: true, lat: 34.01, lon: -118.47, range: null, rent: null }
+    { id: "b", kind: "scooter", electric: true, lat: 34.01, lon: -118.47, range: null, rent: null },
+    { id: "b2", kind: "scooter", electric: true, lat: 34.02, lon: -118.48, range: null, rent: null }
   ]);
   BIKE_SYSTEMS.v3 = { name: "Three", gbfs: "https://loose3.test/gbfs.json" };
   BIKE_SYSTEMS.empty = { name: "Empty", gbfs: "https://empty.test/gbfs.json" };
