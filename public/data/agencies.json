@@ -1,5 +1,5 @@
 {
-  "$comment": "Every agency on the map. Read by the server (server/agencies.js) and the browser (public/js/boot.js); scripts/build_stops.py reads rail.static and bus.static. type: gtfs-rt (GTFS-realtime positions and trip updates plus static GTFS, decoded by the server at /api/gtfsrt/{id}/… and /api/static/{id}/…) or gbfs (bike share). rail and bus are LA Metro, which have their own rows in the panel; the birch.catenarymaps.org URLs are Catenary Maps' keyless relay of an agency's GTFS-realtime feed. logo: Wikimedia Commons file, null when Commons has none. color: used where the GTFS has no route colour. tripIdSuffix / routeIdSuffix: regexes stripped from trip / route ids in both the realtime and static data. routeIdPrefix: regex stripped from route ids for display only.",
+  "$comment": "Every agency on the map. Read by the server (server/agencies.js) and the browser (public/js/boot.js); scripts/build_stops.py reads rail.static and bus.static. type: gtfs-rt (GTFS-realtime positions and trip updates plus static GTFS, decoded by the server at /api/gtfsrt/{id}/… and /api/static/{id}/…) or gbfs (bike share). rail and bus are LA Metro, which have their own rows in the panel; the birch.catenarymaps.org URLs are Catenary Maps' keyless relay of an agency's GTFS-realtime feed. logo: Wikimedia Commons file, null when Commons has none. color: used where the GTFS has no route colour. tripIdSuffix / routeIdSuffix: regexes stripped from trip / route ids in both the realtime and static data. kind: what it runs, for the mode filter (subway, lightrail, rail or bus), until its GTFS route types have loaded; bus when left out, and set per line for Metro Rail. routeIdPrefix: regex stripped from route ids for display only.",
   "agencies": {
     "rail": {
       "type": "gtfs-rt",
@@ -13,42 +13,49 @@
         "trips": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~rail~rt&feed_type=trip"
       },
       "static": [
-        "https://gitlab.com/LACMTA/gtfs_rail/-/raw/master/gtfs_rail.zip"
+        "https://gitlab.com/LACMTA/gtfs_rail/-/raw/master/gtfs_rail.zip",
+        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-la-metro-rail-gtfs-30.zip?alt=media"
       ],
       "lines": {
         "801": {
           "name": "A Line",
           "badge": "A",
+          "kind": "lightrail",
           "color": "#0072BC",
           "icon": "https://lacmta.github.io/metro-iconography/Service_ALine.svg"
         },
         "802": {
           "name": "B Line",
           "badge": "B",
+          "kind": "subway",
           "color": "#EB131B",
           "icon": "https://lacmta.github.io/metro-iconography/Service_BLine.svg"
         },
         "803": {
           "name": "C Line",
           "badge": "C",
+          "kind": "lightrail",
           "color": "#58A738",
           "icon": "https://lacmta.github.io/metro-iconography/Service_CLine.svg"
         },
         "804": {
           "name": "E Line",
           "badge": "E",
+          "kind": "lightrail",
           "color": "#FDB913",
           "icon": "https://lacmta.github.io/metro-iconography/Service_ELine2.svg"
         },
         "805": {
           "name": "D Line",
           "badge": "D",
+          "kind": "subway",
           "color": "#A05DA5",
           "icon": "https://lacmta.github.io/metro-iconography/Service_DLine.svg"
         },
         "807": {
           "name": "K Line",
           "badge": "K",
+          "kind": "lightrail",
           "color": "#E56DB1",
           "icon": "https://lacmta.github.io/metro-iconography/Service_KLine.svg"
         }
@@ -101,6 +108,7 @@
     "bikeshare": {
       "type": "gbfs",
       "name": "Metro Bike Share",
+      "short": "Bike Share",
       "website": "https://bikeshare.metro.net",
       "color": "#16A34A",
       "logo": null,
@@ -120,7 +128,8 @@
       },
       "static": [
         "https://foothilltransit.rideralerts.com/myStop/GTFS-Zip.ashx"
-      ]
+      ],
+      "tripIdSuffix": "-v[0-9A-F]+(-a\\d+)?$"
     },
     "octa": {
       "type": "gtfs-rt",
@@ -306,6 +315,7 @@
     "metrolink": {
       "type": "gtfs-rt",
       "name": "Metrolink",
+      "kind": "rail",
       "routeWord": "",
       "color": "#005A9C",
       "website": "https://metrolinktrains.com",

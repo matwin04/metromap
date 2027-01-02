@@ -1,36 +1,50 @@
 // main.js
-// Express server for the map: serves the static site (public/) and the small API
-// it needs (modules in server/).
+// Express server for the map: renders the pages (views/), serves their files
+// (public/) and the small API they need (modules in server/).
 // Runs locally with `npm start` and on Vercel (vercel.json routes everything here).
 //
+//   GET /, /feeds/realtime, /feeds/schedules   the pages (server/pages.js)
+//   GET /public/…                           styles, scripts, images and data
 //   GET /api/gtfsrt                         agencies with GTFS-realtime feeds
 //   GET /api/gtfsrt/:agency/:feed           decoded feed as JSON (vehicles | trips | alerts)
 //                                           ?routes=20280,20281 keeps only those routes
 //   GET /api/static/:agency/stops           stops, routes and stop id aliases (from the static GTFS)
+//   GET /api/static/:agency/lines           tracks of the agency's rail lines (from shapes.txt)
 //   GET /api/static/:agency/trips/:trip     a trip's scheduled stop times
 //   GET /api/static/:agency/stops/:stop/departures   scheduled departures around now (?minutes=90)
-//   GET /api/status/:agency/realtime        is each GTFS-realtime feed up, fresh and usable? (/feeds/realtime.html)
-//   GET /api/status/:agency/schedule        is each static GTFS download up and current? (/feeds/schedules.html)
-//   GET /data/agencies.json                 every agency: names, colours, logos, feed URLs (static file)
+//   GET /api/status/:agency/realtime        is each GTFS-realtime feed up, fresh and usable? (/feeds/realtime)
+//   GET /api/status/:agency/schedule        is each static GTFS download up and current? (/feeds/schedules)
+//   GET /public/data/agencies.json          every agency: names, colours, logos, feed URLs (static file)
 import express from "express";
+import { engine } from "express-handlebars";
 import path from "path";
 import { fileURLToPath } from "url";
 import { AGENCIES, FEED_TYPES, FeedError, filterRoutes, getFeed } from "./server/gtfsrt.js";
+import pages from "./server/pages.js";
 import { realtimeStatus, scheduleStatus } from "./server/status.js";
-import { loadedStatic, stopDepartures, stopsFile, tripSchedule } from "./server/gtfs-static.js";
+import { linesFile, loadedStatic, stopDepartures, stopsFile, tripSchedule } from "./server/gtfs-static.js";
 
 const app = express();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // =============================================
-// STATIC SITE
-// Everything in public/ (on Vercel the CDN serves it, see vercel.json).
+// PAGES + STATIC FILES
+// Pages are templates in views/ (Handlebars, .html). On Vercel the CDN serves
+// /public, see vercel.json.
 // =============================================
 
-const PUBLIC = path.join(__dirname, "public");
-app.use("/data", express.static(path.join(PUBLIC, "data"), { maxAge: "1h" }));
-app.use(express.static(PUBLIC));
+const PUBLIC_DIR = path.join(__dirname, "public");
+const VIEWS_DIR = path.join(__dirname, "views");
+const PARTIALS_DIR = path.join(VIEWS_DIR, "partials");
+
+app.engine("html", engine({ extname: ".html", defaultLayout: false, partialsDir: PARTIALS_DIR }));
+app.set("view engine", "html");
+app.set("views", VIEWS_DIR);
+
+app.use("/public/data", express.static(path.join(PUBLIC_DIR, "data"), { maxAge: "1h" }));
+app.use("/public", express.static(PUBLIC_DIR));
+app.use(pages);
 
 // =============================================
 // LIVE DATA: GTFS-realtime feeds (see gtfsrt.js)
@@ -97,6 +111,8 @@ async function sendStatic(res, maxAge, work) {
 }
 
 app.get("/api/static/:agency/stops", (req, res) => sendStatic(res, 6 * 3600, () => stopsFile(req.params.agency)));
+
+app.get("/api/static/:agency/lines", (req, res) => sendStatic(res, 6 * 3600, () => linesFile(req.params.agency)));
 
 app.get("/api/static/:agency/trips/:trip", (req, res) =>
   sendStatic(res, 600, () => tripSchedule(req.params.agency, req.params.trip, { date: /^\d{8}$/.test(req.query.date || "") ? req.query.date : null }))

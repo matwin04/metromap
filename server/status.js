@@ -1,5 +1,5 @@
 // server/status.js
-// Checks each agency's feeds for the pages in public/feeds/. Every feed gets a
+// Checks each agency's feeds for the pages at /feeds/…. Every feed gets a
 // level the pages colour: ok (working), warn (up, but the map won't get much out of
 // it) or down, with one line saying why.
 import { AGENCIES, FEED_TYPES, FeedError, getFeed } from "./gtfsrt.js";
@@ -71,7 +71,9 @@ export async function realtimeStatus(id) {
     const verdict = r.status === "fulfilled" ? judgeRealtime(type, r.value, now, tripIds) : { level: "down", detail: reason(r.reason) };
     return { feed: type, url: agency.urls[type], ...verdict };
   });
-  return { id, checkedAt: now, level: worst(checks), checks };
+  // The map doesn't use alerts, so losing them is only a warning for the agency.
+  const level = worst(checks.map((c) => (c.feed === "alerts" && c.level === "down" ? { level: "warn" } : c)));
+  return { id, checkedAt: now, level, checks };
 }
 
 // =========================

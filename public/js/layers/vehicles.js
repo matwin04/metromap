@@ -5,7 +5,7 @@
 // =========================
 
 const vehicles = {}; // key -> { key, mode, id, route, marker, timestamp, lastSeen, data, anim }
-const tripUpdates = {}; // key -> { vehicleId, tripId, routeId, directionId, startTime, relationship, stops, lastSeen }
+const tripUpdates = {}; // "<mode>:<trip id>" -> { mode, vehicleId, tripId, routeId, directionId, startTime, relationship, stops, lastSeen }
 const feeds = Object.fromEntries(MODES.map((m) => [m, []])); // open feeds / pollers per mode
 let selectedKey = null;
 
@@ -32,12 +32,13 @@ function busRoute(code) {
     name: line ? line.name : `Line ${short}`,
     badge: line ? line.badge : short,
     color: type.color,
-    type: line ? "Metro Busway" : `Metro ${type.label}`
+    type: line ? "Metro Busway" : `Metro ${type.label}`,
+    kind: "bus"
   };
 }
 
 // Agencies can have a fleet number label apart from the id ("1700" vs "1700-a2").
-const vehicleLabel = (v) => `${v.mode === "rail" ? "Car" : "Bus"} ${v.data.vehicle?.vehicle?.label || v.id}`;
+const vehicleLabel = (v) => `${v.mode === "rail" ? "Car" : v.route.kind === "bus" ? "Bus" : "Train"} ${v.data.vehicle?.vehicle?.label || v.id}`;
 
 // =========================
 // MARKERS
@@ -66,20 +67,18 @@ function styleVehicle(v) {
   v.marker.setZIndexOffset((v.mode === "rail" ? 500 : 0) + (selected ? 1000 : 0));
 }
 
-// Only buses near the viewport are kept on the map, so zoomed-in views stay light
-// even with every bus in the region streaming in.
-function syncBusVisibility(v, bounds = map.getBounds().pad(0.25)) {
+// Vehicles whose mode is filtered out are kept off the map. So are buses away from
+// the viewport, so zoomed-in views stay light even with every bus in the region streaming in.
+function syncVisibility(v, bounds = map.getBounds().pad(0.25)) {
   const layer = layers[v.mode];
-  const show = v.key === selectedKey || bounds.contains(v.marker.getLatLng());
+  const show = kindOn(v.route.kind) && (v.mode === "rail" || v.key === selectedKey || bounds.contains(v.marker.getLatLng()));
   if (show && !layer.hasLayer(v.marker)) layer.addLayer(v.marker);
   else if (!show && layer.hasLayer(v.marker)) layer.removeLayer(v.marker);
 }
 
-function syncAllBuses() {
+function syncAllVehicles() {
   const bounds = map.getBounds().pad(0.25);
-  for (const key in vehicles) {
-    if (vehicles[key].mode !== "rail") syncBusVisibility(vehicles[key], bounds);
-  }
+  for (const key in vehicles) syncVisibility(vehicles[key], bounds);
 }
 
 // Route names and colours arrive with an agency's stop file, after its first buses.
@@ -89,6 +88,7 @@ function restyleRoutes(mode) {
     if (v.mode !== mode) continue;
     v.route = routeFor(mode, v.route.code) || v.route;
     styleVehicle(v);
+    syncVisibility(v);
   }
 }
 
@@ -107,8 +107,7 @@ function createVehicle(mode, id, route, data, latLng, ts) {
 
   const v = { key, mode, id, route, marker, timestamp: ts, lastSeen: Date.now(), data, anim: null };
   vehicles[key] = v;
-  if (mode === "rail") marker.addTo(layers.rail);
-  else syncBusVisibility(v);
+  syncVisibility(v);
 }
 
 // Glide to the new position, or jump when gliding would be wasted work.
@@ -141,7 +140,6 @@ function removeVehicle(key) {
   if (v.anim) cancelAnimationFrame(v.anim);
   v.marker.remove();
   delete vehicles[key];
-  delete tripUpdates[key];
   if (selectedKey === key) closeTripPanel();
   else if (selectedStop) scheduleStopPanel();
 }
@@ -215,7 +213,7 @@ function handlePosition(mode, data) {
     }
 
     moveVehicle(existing, [lat, lng]);
-    if (mode !== "rail") syncBusVisibility(existing);
+    syncVisibility(existing);
   }
 
   if (key === selectedKey) renderTripPanel();
@@ -229,7 +227,9 @@ function handlePosition(mode, data) {
 function handleTripUpdate(mode, tu) {
   const tripId = tu?.trip?.tripId != null ? String(tu.trip.tripId) : null;
   // Some feeds (Foothill) leave the vehicle out of trip updates: find it by trip.
-  const vehicleKey = tu?.vehicle?.id ? `${mode}:${tu.vehicle.id}` : findVehicleByTrip(mode, tripId);
+  // "block_169_schedBasedVehicle" is Metro's stand-in for a train or bus not assigned yet.
+  const vehicleId = /schedBasedVehicle/.test(tu?.vehicle?.id) ? null : tu?.vehicle?.id;
+  const vehicleKey = vehicleId ? `${mode}:${vehicleId}` : findVehicleByTrip(mode, tripId);
   if (!vehicleKey && !tripId) return;
 
   const routeId = tu.trip?.routeId || (vehicleKey && vehicles[vehicleKey]?.route.code);
@@ -252,10 +252,9 @@ function handleTripUpdate(mode, tu) {
     .filter((s) => Number.isFinite(s.time) || s.delay != null)
     .sort((a, b) => a.stopSequence - b.stopSequence);
 
-  // Trips with no vehicle on the map are still listed on stop boards.
-  const key = vehicleKey || `${mode}:trip:${tripId}`;
-  if (vehicleKey && tripId) delete tripUpdates[`${mode}:trip:${tripId}`];
-  tripUpdates[key] = {
+  // Keyed by trip, not vehicle: feeds list a vehicle's later trips too (LA Metro does).
+  tripUpdates[tripId ? `${mode}:${tripId}` : vehicleKey] = {
+    mode,
     vehicleId: vehicleKey ? vehicleKey.slice(mode.length + 1) : null,
     tripId,
     routeId,
@@ -265,9 +264,12 @@ function handleTripUpdate(mode, tu) {
     stops,
     lastSeen: Date.now()
   };
+}
 
-  if (key === selectedKey) renderTripPanel();
-  else if (selectedStop?.mode === mode) scheduleStopPanel();
+// The trip update for the trip a vehicle is on now.
+function tripUpdateFor(vehicle) {
+  const tripId = vehicle.data.vehicle?.trip?.tripId;
+  return tripUpdates[tripId ? `${vehicle.mode}:${tripId}` : vehicle.key] || null;
 }
 
 // Trip updates arrive in batches; redraw an open arrivals board at most once a second.
@@ -313,7 +315,7 @@ function closeTripPanel({ keepPanel = false } = {}) {
   selectedKey = null;
   if (previous) {
     styleVehicle(previous);
-    if (previous.mode !== "rail") syncBusVisibility(previous);
+    syncVisibility(previous);
   }
   clearTripStops();
   stopPredictions();
@@ -383,22 +385,21 @@ function renderTripPanel(resetScroll = false) {
   const { route, mode } = vehicle;
   const v = vehicle.data.vehicle;
   const tripId = v.trip?.tripId;
-  const tu = tripUpdates[selectedKey];
-  const hasTrip = tu && (!tripId || String(tu.tripId) === String(tripId));
+  const tu = tripUpdateFor(vehicle);
   const pred = tripPrediction(vehicle);
 
   const now = Date.now() / 1000;
   const stops = pred.stops.filter((s) => s.time >= now - 30);
-  const status = delayStatus(mode, pred.tu || (hasTrip ? tu : null), stops);
+  const status = delayStatus(mode, pred.tu || tu, stops);
   if (status.cls === "unknown" && pred.source === "schedule") Object.assign(status, { label: "Scheduled times", detail: "No live prediction for this trip" });
   if (status.cls === "unknown" && pred.source === "feed") Object.assign(status, { label: "Live predictions", detail: "" });
   if (status.cls === "unknown" && (pred.source === "none" || pred.source === "loading")) Object.assign(status, { label: pred.source === "none" ? "No prediction yet" : "Loading…", detail: "" });
   const updated = vehicle.timestamp ? formatClock(vehicle.timestamp) : "—";
 
   // Current trip: where it's headed and when it started, from the trip update or the position report.
-  const directionId = (hasTrip ? tu.directionId : null) ?? v.trip?.directionId;
-  const headsign = pred.headsign || tripHeadsign(mode, { ...(hasTrip ? tu : {}), directionId, stops: pred.all || (hasTrip ? tu.stops : []) }, route);
-  const startTime = (hasTrip && tu.startTime) || v.trip?.startTime;
+  const directionId = tu?.directionId ?? v.trip?.directionId;
+  const headsign = pred.headsign || tripHeadsign(mode, { directionId, stops: pred.all || tu?.stops }, route);
+  const startTime = tu?.startTime || v.trip?.startTime;
   const desc = routeInfo(mode, route.code)?.desc;
   const nextStop = stops.find((s) => s.relationship !== "SKIPPED");
 
@@ -469,12 +470,18 @@ function renderTripPanel(resetScroll = false) {
 // HEADER STATS
 // =========================
 
+function vehicleWord(mode) {
+  const kinds = feedKinds(mode).filter(kindOn);
+  if (kinds.every((k) => k === "bus")) return "buses";
+  return kinds.includes("bus") ? "vehicles" : "trains";
+}
+
 function updateVehicleCounts() {
   const counts = Object.fromEntries(MODES.map((m) => [m, 0]));
-  for (const key in vehicles) counts[vehicles[key].mode]++;
+  for (const key in vehicles) if (kindOn(vehicles[key].route.kind)) counts[vehicles[key].mode]++;
   for (const mode of MODES) {
-    if (!feeds[mode].length) continue; // layer is off and says "Hidden"
+    if (!feeds[mode].length) continue; // layer is off and says so
     if (!counts[mode] && rtFailed[mode]) setLayerCount(mode, "Unavailable");
-    else setLayerCount(mode, `${formatCount(counts[mode])} ${mode === "rail" ? "trains" : "buses"}`);
+    else setLayerCount(mode, `${formatCount(counts[mode])} ${vehicleWord(mode)}`);
   }
 }

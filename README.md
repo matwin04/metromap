@@ -16,6 +16,13 @@ California agencies, their stops and schedules, and Metro Bike Share stations.
   LA Metro stop names and locations come from `public/data/stops.json`, built from Metro's static
   GTFS ([bus](https://gitlab.com/LACMTA/gtfs_bus), [rail](https://gitlab.com/LACMTA/gtfs_rail)).
   Re-run `python3 scripts/build_stops.py` when Metro publishes a new schedule.
+- **Rail lines**: the tracks of every subway, light rail and commuter rail route
+  (Metro Rail, Metrolink, NCTD's Coaster and Sprinter) are drawn in the line's
+  colour, from the GTFS `shapes.txt`. `server/rail-lines.js` keeps one copy of each
+  track and dashes the stretches lines share, so every colour shows. Metrolink's trips
+  don't name their shape, so it's matched by the stations it passes.
+- **Mode filter**: Subway, Light rail, Commuter rail, Bus and Bike buttons at the top of
+  the panel, by GTFS `route_type`. They apply to vehicles, lines and stops.
 - **Other agencies**: Foothill Transit, OC Bus (OCTA), Pasadena Transit, LADOT
   (DASH and Commuter Express), Big Blue Bus, Long Beach Transit, Santa Clarita
   Transit, Antelope Valley Transit, Montebello Bus Lines, Norwalk Transit,
@@ -26,15 +33,16 @@ California agencies, their stops and schedules, and Metro Bike Share stations.
   serves them as JSON at `/api/gtfsrt/{agency}/{vehicles|trips}` (`?routes=…` to
   keep only some routes; trip updates that leave out the route or bus get it from
   the vehicle positions). Positions are polled every 15 seconds; trip updates only
-  while one of the agency's vehicles or stops is open. They're grouped under "Other
-  agencies", each with its own toggle, and their stops show with the Stops layer
-  while their buses are on. Torrance Transit and Culver CityBus aren't included:
+  while one of the agency's vehicles or stops is open. Every feed, LA Metro's included, is
+  in the panel's Feeds list: search it, switch feeds on or off (or all at once), or press
+  Only to see one by itself. An agency's stops and rail lines show while its feed is on. Torrance Transit and Culver CityBus aren't included:
   their feeds need a key.
 - **Schedules** come from their static GTFS, which the server
   downloads and indexes on first use (`server/gtfs-static.js`: the agency's own download,
   else the [Mobility Database](https://mobilitydatabase.org/) copy), so nothing has
   to be built or committed:
   `/api/static/{agency}/stops` (stops, route names and colours),
+  `/api/static/{agency}/lines` (rail lines to draw),
   `/api/static/{agency}/trips/{trip}` (a trip's timetable) and
   `/api/static/{agency}/stops/{stop}/departures` (scheduled departures, next 90
   minutes). The trip panel shows each stop's scheduled time beside the
@@ -43,8 +51,8 @@ California agencies, their stops and schedules, and Metro Bike Share stations.
   timetable when there's no prediction at all. Stop boards add scheduled
   departures that have no prediction yet. LA Metro bus's timetable is 300 MB unzipped, so it
   is read in pieces; the first request after a cold start takes about 5 seconds.
-- **Feed status**: [`/feeds/realtime.html`](public/feeds/realtime.html) and
-  [`/feeds/schedules.html`](public/feeds/schedules.html) check every feed and
+- **Feed status**: `/feeds/realtime` and
+  `/feeds/schedules` check every feed and
   color it green (working), yellow (up, but old, empty, not matching or about to
   expire) or red (down). The checks are in `server/status.js`, at
   `/api/status/{agency}/{realtime|schedule}`.
@@ -75,15 +83,17 @@ npm start        # http://localhost:8088 (PORT to change it)
 npm test         # API tests, offline (feeds and timetables are stubbed)
 ```
 
-On Vercel, `vercel.json` serves `public/` from the CDN and sends `/api/*` to
-`main.js`.
+On Vercel, `vercel.json` serves `/public/*` from the CDN and sends everything
+else (pages and `/api/*`) to `main.js`.
 
 ## Layout
 
 ```
 main.js            Express server (Vercel entry): the site + /api/*
 server/            server modules
-public/            everything the browser gets (served as-is, no build step)
+views/             pages, as Handlebars templates (.html), rendered with res.render
+  partials/        shared pieces, such as the <head>
+public/            files the browser fetches, served as-is at /public (no build step)
   data/            agencies.json (hand-edited), stops.json (generated)
   js/core/         config, helpers, theme
   js/sources/      where predictions and schedules come from
@@ -98,9 +108,13 @@ test/              API tests (node --test)
 | `server/agencies.js` | Reads `public/data/agencies.json` for the server |
 | `server/gtfsrt.js` | Agencies' GTFS-realtime feeds: download, decode, cache |
 | `server/gtfs-static.js` | Agencies' static GTFS: stops, trip timetables, scheduled departures |
+| `server/rail-lines.js` | Works out the rail lines to draw from GTFS shapes |
 | `server/status.js` | Feed checks for the status pages |
-| `public/feeds/` | Feed status pages: realtime and schedules |
-| `public/index.html` | Page markup and the layer panel |
+| `public/feeds/` | Script and styles for the feed status pages |
+| `server/pages.js` | The pages' routes and what they pass to their templates |
+| `views/index.html` | The map page and its layer panel |
+| `views/feeds.html` | Feed status page, used for both realtime and schedules |
+| `views/partials/head.html` | `<head>` contents every page shares |
 | `public/css/main.css` | Map, marker and panel styles on top of Bootstrap, light and dark |
 | `public/data/agencies.json` | Every agency: names, colours, logos, feed URLs |
 | `public/data/stops.json` | Metro stop names, locations, lines and headsigns (generated) |
@@ -111,6 +125,7 @@ test/              API tests (node --test)
 | `public/js/sources/agencies.js` | Modes (Metro rail, Metro bus, each agency), routes, GTFS-realtime polling |
 | `public/js/sources/schedule.js` | Scheduled times in trip panels and stop boards |
 | `public/js/sources/predictions.js` | Refreshes the open panel's trip updates and timetable |
+| `public/js/layers/lines.js` | Rail lines layer |
 | `public/js/layers/stops.js` | Stops layer, stop arrivals board, the selected trip's stops on the map |
 | `public/js/layers/vehicles.js` | Train and bus markers, trip updates, trip panel |
 | `public/js/layers/bikeshare.js` | Metro Bike Share stations and popups |

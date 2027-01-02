@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    {{> head}}
+    <link rel="stylesheet" href="/public/css/main.css" />
+    <link rel="stylesheet" href="/public/feeds/feeds.css" />
+  </head>
+
+  <body class="feeds-page" data-check="{{kind}}">
+    <main class="container">
+      <header class="d-flex align-items-center gap-2">
+        <h1>Feed status</h1>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Change theme"></button>
+      </header>
+
+      <nav class="nav nav-tabs" aria-label="Feed checks">
+        {{#each tabs}}
+        <a class="nav-link{{#if active}} active{{/if}}" href="{{href}}"{{#if active}} aria-current="page"{{/if}}>{{name}}</a>
+        {{/each}}
+        <a class="nav-link ms-auto" href="/">Back to map</a>
+      </nav>
+
+      <p>{{intro}}</p>
+      <ul class="feeds-key" aria-label="What the colors mean">
+        {{#each key}}
+        <li><span class="feed-badge {{level}}">{{label}}</span>{{meaning}}</li>
+        {{/each}}
+      </ul>
+
+      <div class="feeds-bar">
+        <span id="summary" role="status">Checking…</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="recheck">Check again</button>
+      </div>
+      <div id="agencies"></div>
+    </main>
+    <script>const THEME_STORAGE_KEY = "metromap.theme"; // same choice as the map</script>
+    <script src="/public/js/core/theme.js"></script>
+    <script src="/public/feeds/feeds.js"></script>
+  </body>
+</html>

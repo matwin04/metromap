@@ -6,10 +6,12 @@
 // and the API's responses are cached by the CDN.
 //
 //   stopsFile(agency)                 stops, routes and stop id aliases for the map
+//   linesFile(agency)                 tracks of the agency's rail routes, to draw on the map
 //   tripSchedule(agency, tripId)      a trip's scheduled stop times
 //   stopDepartures(agency, stopId)    scheduled departures from a stop around now
 import { Unzip, UnzipInflate, unzipSync } from "fflate";
 import { FeedError, SCHEDULES } from "./gtfsrt.js";
+import { railLines, routeKind } from "./rail-lines.js";
 
 const TIME_ZONE = "America/Los_Angeles"; // every agency here runs on LA time
 const LOAD_TTL_MS = 12 * 3600_000; // reload twice a day to pick up new schedules
@@ -19,6 +21,7 @@ const STREAM_BYTES = 64 << 20; // files bigger than this are read in pieces
 
 const loaded = new Map(); // agency -> { at, promise, done }
 const stopsFiles = new Map(); // agency -> { at, body }: small, so kept even after the timetable is dropped
+const linesFiles = new Map(); // same, for the rail lines
 let loadQueue = Promise.resolve(); // one agency parses at a time, to keep memory down
 
 // =========================
@@ -38,7 +41,8 @@ export async function fetchZip(url, tables, timeout = TIMEOUT_MS) {
     filter: (f) => {
       names.push(f.name);
       if (!tables.some((t) => f.name === `${t}.txt` || f.name.endsWith(`/${t}.txt`))) return false;
-      if (f.originalSize <= STREAM_BYTES) return true;
+      // shapes are only read for agencies with trains, so don't unzip them up front
+      if (f.originalSize <= STREAM_BYTES && !f.name.endsWith("shapes.txt")) return true;
       big.push(f.name);
       return false;
     }
@@ -48,7 +52,7 @@ export async function fetchZip(url, tables, timeout = TIMEOUT_MS) {
   return { files, names, bytes: zip.length };
 }
 
-const TIMETABLE_FILES = ["routes", "trips", "stops", "stop_times", "calendar", "calendar_dates"];
+const TIMETABLE_FILES = ["routes", "trips", "stops", "stop_times", "calendar", "calendar_dates", "shapes"];
 
 async function downloadZip(urls) {
   let lastErr;
@@ -194,6 +198,7 @@ function parse(agencyId, files) {
       desc: tidyName(get("route_long_name") || get("route_desc")),
       color: colour(get("route_color")),
       text: colour(get("route_text_color")),
+      kind: routeKind(get("route_type")),
       to: {}
     };
   });
@@ -201,8 +206,13 @@ function parse(agencyId, files) {
   // trips
   const tripIndex = new Map(); // trip id (as given and normalized) -> index
   const trips = []; // { id, route, service, headsign, dir }
+  const routeShapes = {}; // rail route -> Set of shape ids
   eachRow(files, "trips.txt", (get) => {
     const t = { id: get("trip_id"), route: normRoute(get("route_id")), service: get("service_id"), headsign: get("trip_headsign"), dir: get("direction_id") };
+    if (routes[t.route] && routes[t.route].kind !== "bus") {
+      routeShapes[t.route] ??= new Set();
+      if (get("shape_id")) routeShapes[t.route].add(get("shape_id"));
+    }
     tripIndex.set(t.id, trips.length);
     tripIndex.set(normTrip(t.id), trips.length);
     trips.push(t);
@@ -359,8 +369,36 @@ function parse(agencyId, files) {
     return x[0] - y[0] || x[1] - y[1] || String(x[2]).localeCompare(String(y[2]));
   };
 
+  // rail lines to draw
+  const railIds = Object.keys(routeShapes).sort(byRoute);
+  const shapes = new Map();
+  if (railIds.length) {
+    const points = new Map(); // shape id -> [[sequence, lat, lon], …]
+    eachRow(files, "shapes.txt", (get) => {
+      const id = get("shape_id");
+      if (!points.has(id)) points.set(id, []);
+      points.get(id).push([Number(get("shape_pt_sequence")), Number(get("shape_pt_lat")), Number(get("shape_pt_lon"))]);
+    });
+    for (const [id, pts] of points) shapes.set(id, pts.sort((a, b) => a[0] - b[0]).map(([, lat, lon]) => [lat, lon]));
+  }
+  const longestTrip = {}; // rail route -> its trip with the most stops
+  trips.forEach((t, i) => {
+    if (!routeShapes[t.route] || tripStart[i] < 0) return;
+    const best = longestTrip[t.route];
+    if (best == null || tripEnd[i] - tripStart[i] > tripEnd[best] - tripStart[best]) longestTrip[t.route] = i;
+  });
+  const lines = railLines(
+    railIds.map((id) => {
+      const trip = longestTrip[id];
+      const stations = trip == null ? [] : [...tStop.subarray(tripStart[trip], tripEnd[trip])].map((i) => [stops[i].lat, stops[i].lon]);
+      return { id, name: routes[id].short || routes[id].desc || id, color: routes[id].color, kind: routes[id].kind, shapeIds: [...routeShapes[id]], stations };
+    }),
+    shapes
+  );
+
   return {
     agencyId,
+    lines,
     routes,
     trips,
     tripIndex,
@@ -391,6 +429,7 @@ function parse(agencyId, files) {
 export function clearStaticCache() {
   loaded.clear();
   stopsFiles.clear();
+  linesFiles.clear();
 }
 
 // An agency's schedule only if it's already in memory (never starts a download),
@@ -481,6 +520,15 @@ export async function stopsFile(agencyId) {
   for (const id of Object.keys(g.routes).sort(g.byRoute)) routes[id] = g.routes[id];
   const body = { generated: new Date().toISOString().slice(0, 10), routes, stops, aliases: g.aliases };
   stopsFiles.set(agencyId, { at: Date.now(), body });
+  return body;
+}
+
+export async function linesFile(agencyId) {
+  const hit = linesFiles.get(agencyId);
+  if (hit && Date.now() - hit.at < LOAD_TTL_MS) return hit.body;
+  const g = await getStatic(agencyId);
+  const body = { lines: g.lines };
+  linesFiles.set(agencyId, { at: Date.now(), body });
   return body;
 }
 
