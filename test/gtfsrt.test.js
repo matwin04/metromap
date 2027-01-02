@@ -178,7 +178,7 @@ test("decodes Foothill vehicles and trip updates", async () => {
   assert.equal(v.vehicle.id, "1700-a2");
   assert.equal(v.vehicle.label, "1700");
   assert.equal(v.trip.routeId, "20280");
-  assert.ok(v.trip.tripId.startsWith("t4BF-b2753-sl7"));
+  assert.equal(v.trip.tripId, "t4BF-b2753-sl7"); // "-v50-a2" dropped
   assert.equal(typeof v.timestamp, "number");
   assert.ok(Math.abs(v.position.latitude - 34.0055) < 0.001);
 
@@ -306,6 +306,7 @@ test("agencies.json is the one agency list, for the server and the browser", asy
       assert.ok(a.realtime.vehicles && a.realtime.trips && a.static.length, `${id}: feed URLs`);
     }
   }
+  for (const id of ["t898-b162BC-sl2-v4B", "t898-b162BC-sl2-v50-a2", "t898-b162BC-sl2"]) assert.equal(AGENCIES.foothill.tripId(id), "t898-b162BC-sl2");
   assert.ok(agencies.bikeshare.gbfs);
   for (const line of Object.values(agencies.rail.lines)) assert.ok(line.name && line.icon, "rail lines");
 });
@@ -354,14 +355,19 @@ test("timetables too big to unzip at once are read in pieces", async () => {
 
 test("feed checks say what's working, doubtful and down", async () => {
   const rt = await (await get("/api/status/octa/realtime")).json();
-  assert.equal(rt.level, "down"); // alerts aren't stubbed
+  assert.equal(rt.level, "warn"); // alerts aren't stubbed, and the map can do without them
   assert.deepEqual(rt.checks.map((c) => [c.feed, c.level]), [["vehicles", "ok"], ["trips", "ok"], ["alerts", "down"]]);
   assert.match(rt.checks[2].detail, /404/);
 
-  // Foothill's two feeds name trips differently, so nothing matches
-  const foot = await (await get("/api/status/foothill/realtime")).json();
-  assert.equal(foot.checks[0].level, "warn");
-  assert.match(foot.checks[0].detail, /none match a trip update/);
+  assert.equal((await (await get("/api/status/foothill/realtime")).json()).checks[0].level, "ok");
+  // vehicles whose trips aren't in the trip updates get no predictions
+  const trips = feeds["protoBuf/TripUpdates.aspx"];
+  feeds["protoBuf/TripUpdates.aspx"] = encode([{ id: "x", tripUpdate: { trip: { tripId: "other" } } }]);
+  clearCache();
+  const unmatched = await (await get("/api/status/octa/realtime")).json();
+  feeds["protoBuf/TripUpdates.aspx"] = trips;
+  assert.equal(unmatched.checks[0].level, "warn");
+  assert.match(unmatched.checks[0].detail, /none match a trip update/);
 
   const ok = await (await get("/api/status/rail/schedule")).json();
   assert.equal(ok.level, "ok");

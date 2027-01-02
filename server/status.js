@@ -71,7 +71,9 @@ export async function realtimeStatus(id) {
     const verdict = r.status === "fulfilled" ? judgeRealtime(type, r.value, now, tripIds) : { level: "down", detail: reason(r.reason) };
     return { feed: type, url: agency.urls[type], ...verdict };
   });
-  return { id, checkedAt: now, level: worst(checks), checks };
+  // The map doesn't use alerts, so losing them is only a warning for the agency.
+  const level = worst(checks.map((c) => (c.feed === "alerts" && c.level === "down" ? { level: "warn" } : c)));
+  return { id, checkedAt: now, level, checks };
 }
 
 // =========================

@@ -20,7 +20,7 @@ export const AGENCIES = Object.fromEntries(
     .filter(([, a]) => a.type === "gtfs-rt")
     .map(([id, a]) => {
       // Vehicle positions can name a trip with a suffix the trip updates leave out
-      // (Foothill: "t4BF-b2753-sl7-v50-a2" vs "t4BF-b2753-sl7"): drop it so they match.
+      // (Foothill: "t898-b162BC-sl2-v4B" or "t4BF-b2753-sl7-v50-a2" vs "t4BF-b2753-sl7"): drop it so they match.
       // Route ids can carry a schedule version (Metro bus: "720-13207"): dropped the same way.
       return [id, { ...a, urls: a.realtime, tripId: stripper(a.tripIdSuffix), routeId: stripper(a.routeIdSuffix) }];
     })
