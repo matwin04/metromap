@@ -23,6 +23,11 @@ function badge(level) {
   return el("span", { className: `feed-badge ${level}` }, el("i", { className: `mdi ${ICONS[level]}`, ariaHidden: "true" }), LABELS[level]);
 }
 
+// Gone if Commons can't serve it: the name is next to it anyway.
+function logo(agency) {
+  return el("img", { className: "feed-logo", src: logoUrl(agency.logo, 120), alt: "", onerror: (e) => e.target.remove() });
+}
+
 function age(seconds) {
   if (seconds == null) return null;
   if (seconds < 90) return `${seconds} sec old`;
@@ -68,7 +73,12 @@ function agencyCard([id, agency]) {
   return el(
     "section",
     { className: `feed-card ${level}` },
-    el("h2", {}, agency.name, badge(level)),
+    el(
+      "h2",
+      {},
+      el("a", { className: "feed-agency", href: `/agencies/${encodeURIComponent(id)}` }, agency.logo ? logo(agency) : null, agency.name),
+      badge(level)
+    ),
     r ? el("ul", {}, ...r.checks.map(feedRow)) : null
   );
 }

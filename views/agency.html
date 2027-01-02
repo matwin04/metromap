@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    {{> head}}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="/public/css/main.css" />
+    <link rel="stylesheet" href="/public/feeds/feeds.css" />
+    <link rel="stylesheet" href="/public/agencies/agencies.css" />
+  </head>
+
+  <body class="feeds-page agencies-page">
+    <main class="container">
+      <p class="crumbs"><a href="{{back.href}}"><i class="mdi mdi-chevron-left" aria-hidden="true"></i>{{back.name}}</a><a href="/">Map</a></p>
+
+      <header class="agency-head">
+        {{#with agency}}{{> logo}}{{/with}}
+        <div class="min-w-0">
+          <h1>{{agency.name}}</h1>
+          {{#if agency.website}}<a class="website" href="{{agency.website}}" target="_blank" rel="noreferrer">Website<i class="mdi mdi-open-in-new" aria-hidden="true"></i></a>{{/if}}
+        </div>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Change theme"></button>
+      </header>
+
+      {{#if tabs}}
+      <nav class="nav nav-tabs" aria-label="{{agency.name}}">
+        {{#each tabs}}
+        <a class="nav-link{{#if active}} active{{/if}}" href="{{href}}"{{#if active}} aria-current="page"{{/if}}>{{name}}</a>
+        {{/each}}
+      </nav>
+      {{/if}}
+
+      <div id="content"><p class="loading" role="status">Loading…</p></div>
+    </main>
+
+    <script type="application/json" id="page">{{{page}}}</script>
+    <script>const THEME_STORAGE_KEY = "metromap.theme"; // same choice as the map</script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/public/js/core/theme.js"></script>
+    <script src="/public/js/core/util.js"></script>
+    <script src="/public/agencies/common.js"></script>
+    <script src="/public/agencies/{{script}}.js"></script>
+  </body>
+</html>

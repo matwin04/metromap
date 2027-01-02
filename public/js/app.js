@@ -26,13 +26,13 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 const layers = {
   lines: L.layerGroup(),
   stops: L.layerGroup(),
-  bike: L.layerGroup(),
+  ...Object.fromEntries(BIKE_LAYERS.map((name) => [name, L.layerGroup()])),
   ...Object.fromEntries([...OTHER_MODES, "bus", "rail"].map((mode) => [mode, L.layerGroup()]))
 };
 
 const LAYERS = {
   ...Object.fromEntries(MODES.map((mode) => [mode, { start: () => startVehicles(mode), stop: () => stopVehicles(mode) }])),
-  bike: { start: startBikes, stop: stopBikes },
+  ...Object.fromEntries(BIKE_LAYERS.map((name) => [name, { start: () => startBikes(name), stop: () => stopBikes(name) }])),
   stops: { start: startStops, stop: stopStops },
   lines: { start: startLines, stop: stopLines }
 };
@@ -60,7 +60,7 @@ const kindOn = (kind) => kindPrefs[kind] !== false;
 
 // What a layer's mode filter depends on; null for layers that aren't a feed.
 function layerKinds(name) {
-  if (name === "bike") return ["bike"];
+  if (isBike(name)) return ["bike"];
   return MODES.includes(name) ? feedKinds(name) : null;
 }
 
@@ -74,7 +74,7 @@ function syncLayers() {
       shownLayers[name] = on;
       if (on) {
         layers[name].addTo(map);
-        if (MODES.includes(name)) setLayerCount(name, "Loading…");
+        if (MODES.includes(name) || isBike(name)) setLayerCount(name, "Loading…");
         LAYERS[name].start();
       } else {
         layers[name].remove();
@@ -104,8 +104,8 @@ function savePrefs() {
   syncLayers();
 }
 
-function setFeeds(on) {
-  for (const name of FEED_LAYERS) layerPrefs[name] = on(name);
+function setFeeds(names, on) {
+  for (const name of names) layerPrefs[name] = on(name);
   savePrefs();
 }
 
@@ -113,8 +113,8 @@ function setFeeds(on) {
 function showOnly(name) {
   const kinds = layerKinds(name);
   if (!kinds.some(kindOn)) kinds.forEach((k) => (kindPrefs[k] = true));
-  setFeeds((other) => other === name);
-  const places = name === "bike" ? Object.values(bikeStations).map((s) => s.info) : Object.values(stopIndex[name]);
+  setFeeds([...FEED_LAYERS, ...BIKE_LAYERS], (other) => other === name);
+  const places = isBike(name) ? Object.values(bikeStations[name]).map((s) => s.info) : Object.values(stopIndex[name]);
   const points = places.filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon)).map((p) => [p.lat, p.lon]);
   if (points.length && !points.some((p) => map.getBounds().contains(p))) map.fitBounds(points, { padding: [40, 40] });
 }
@@ -132,23 +132,21 @@ function markLive() {
 // PANEL
 // =========================
 
-// Every feed, LA Metro's first, in one searchable list.
-const FEED_LAYERS = ["rail", "bus", "bike", ...OTHER_MODES];
-const FEED_ICONS = { rail: "mdi-train", bus: "mdi-bus", bike: "mdi-bike" };
+// Every agency, LA Metro's first, in one searchable list. Bike share systems have their own.
+const FEED_LAYERS = ["rail", "bus", ...OTHER_MODES];
+const FEED_ICONS = { rail: "mdi-train", bus: "mdi-bus" };
 
 // The agency's Wikimedia Commons logo, or an icon in its colour. A logo that
 // fails to load swaps itself for the icon.
 function agencyIcon(name, a) {
-  const icon = FEED_ICONS[name] || KINDS[a.kind || "bus"].icon;
+  const icon = isBike(name) ? KINDS.bike.icon : FEED_ICONS[name] || KINDS[a.kind || "bus"].icon;
   const fallback = `<i class="mdi ${icon} layer-icon" style="color:${name === "rail" ? "var(--strong)" : esc(a.color)}" aria-hidden="true"></i>`;
   if (!a.logo || FEED_ICONS[name]) return fallback; // Metro's feeds share a logo, so icons tell them apart
   return `<img class="agency-logo" src="${esc(logoUrl(a.logo, 40))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback="${esc(fallback)}" onerror="this.outerHTML=this.dataset.fallback">`;
 }
 
-function renderFeedRows() {
-  document.getElementById("feed-list").innerHTML = FEED_LAYERS.map((name) => {
-    const a = name === "bike" ? AGENCY_DATA.bikeshare : GTFS_RT_AGENCIES[name];
-    return `
+function feedRow(name, a) {
+  return `
       <li class="agency-row" data-layer-row="${esc(name)}" data-search="${esc(`${a.name} ${a.short || ""} ${name}`.toLowerCase())}">
         <div class="form-check form-switch m-0 min-w-0">
           <input class="form-check-input" type="checkbox" role="switch" id="layer-${esc(name)}" data-layer-toggle="${esc(name)}" checked />
@@ -159,7 +157,12 @@ function renderFeedRows() {
         <span class="layer-count" data-layer-count="${esc(name)}">Loading…</span>
         <button type="button" class="feed-only" data-only="${esc(name)}" aria-label="Show only ${esc(a.name)}">Only</button>
       </li>`;
-  }).join("");
+}
+
+function renderFeedRows() {
+  document.getElementById("feed-list").innerHTML = FEED_LAYERS.map((name) => feedRow(name, GTFS_RT_AGENCIES[name])).join("");
+  document.getElementById("bike-list").innerHTML = BIKE_LAYERS.map((name) => feedRow(name, bikeSystem(name))).join("");
+  document.getElementById("bike-group").hidden = !BIKE_LAYERS.length;
 
   const details = document.getElementById("feeds");
   const saved = localStorage.getItem(AGENCIES_OPEN_KEY);
@@ -167,8 +170,8 @@ function renderFeedRows() {
   details.addEventListener("toggle", () => localStorage.setItem(AGENCIES_OPEN_KEY, details.open));
 
   document.querySelectorAll("[data-only]").forEach((el) => el.addEventListener("click", () => showOnly(el.dataset.only)));
-  document.getElementById("feeds-all").addEventListener("click", () => setFeeds(() => true));
-  document.getElementById("feeds-none").addEventListener("click", () => setFeeds(() => false));
+  document.getElementById("feeds-all").addEventListener("click", () => setFeeds(FEED_LAYERS, () => true));
+  document.getElementById("feeds-none").addEventListener("click", () => setFeeds(FEED_LAYERS, () => false));
   document.getElementById("feed-search").addEventListener("input", (e) => {
     const query = e.target.value.trim().toLowerCase();
     let found = 0;

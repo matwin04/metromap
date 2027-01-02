@@ -1235,8 +1235,10 @@ body {
   vertical-align: -0.25em;
 }
 
-/* Link to the feed check pages, under the layer list. */
+/* Links to the feed check and agency pages, under the layer list. */
 .feeds-link {
+  display: flex;
+  gap: 16px;
   margin: 10px 0 0;
   font-size: 0.8rem;
 }

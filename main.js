@@ -3,7 +3,7 @@
 // (public/) and the small API they need (modules in server/).
 // Runs locally with `npm start` and on Vercel (vercel.json routes everything here).
 //
-//   GET /, /feeds/realtime, /feeds/schedules   the pages (server/pages.js)
+//   GET /, /feeds/…, /agencies/…, /bikeshare/…   the pages (server/pages.js)
 //   GET /public/…                           styles, scripts, images and data
 //   GET /api/gtfsrt                         agencies with GTFS-realtime feeds
 //   GET /api/gtfsrt/:agency/:feed           decoded feed as JSON (vehicles | trips | alerts)
@@ -14,13 +14,18 @@
 //   GET /api/static/:agency/stops/:stop/departures   scheduled departures around now (?minutes=90)
 //   GET /api/status/:agency/realtime        is each GTFS-realtime feed up, fresh and usable? (/feeds/realtime)
 //   GET /api/status/:agency/schedule        is each static GTFS download up and current? (/feeds/schedules)
+//   GET /api/explore/:agency/…              what the agency pages show (server/explore.js): summary, routes,
+//                                           routes/:route (?date=YYYYMMDD), stops, stops/:stop, vehicles, trips/:trip, alerts
+//   GET /api/bikeshare/:system/stations     a bike share system's stations and live counts (server/gbfs.js)
 //   GET /public/data/agencies.json          every agency: names, colours, logos, feed URLs (static file)
 import express from "express";
 import { engine } from "express-handlebars";
 import path from "path";
 import { fileURLToPath } from "url";
 import { AGENCIES, FEED_TYPES, FeedError, filterRoutes, getFeed } from "./server/gtfsrt.js";
+import { agencyAlerts, agencyRoutes, agencyStops, agencySummary, agencyVehicles, routeTimetable, stopBoard, tripDetail } from "./server/explore.js";
 import pages from "./server/pages.js";
+import { bikeStations } from "./server/gbfs.js";
 import { realtimeStatus, scheduleStatus } from "./server/status.js";
 import { linesFile, loadedStatic, stopDepartures, stopsFile, tripSchedule } from "./server/gtfs-static.js";
 
@@ -129,6 +134,27 @@ app.get("/api/static/:agency/stops/:stop/departures", (req, res) => {
 
 app.get("/api/status/:agency/realtime", (req, res) => sendStatic(res, 15, () => realtimeStatus(req.params.agency)));
 app.get("/api/status/:agency/schedule", (req, res) => sendStatic(res, 300, () => scheduleStatus(req.params.agency)));
+
+// =============================================
+// AGENCY PAGES: schedule and live data joined (see explore.js)
+// =============================================
+
+const dateParam = (req) => (/^\d{8}$/.test(req.query.date || "") ? req.query.date : null);
+
+app.get("/api/explore/:agency/summary", (req, res) => sendStatic(res, 600, () => agencySummary(req.params.agency)));
+app.get("/api/explore/:agency/routes", (req, res) => sendStatic(res, 600, () => agencyRoutes(req.params.agency)));
+app.get("/api/explore/:agency/routes/:route", (req, res) => sendStatic(res, 600, () => routeTimetable(req.params.agency, req.params.route, { date: dateParam(req) })));
+app.get("/api/explore/:agency/stops", (req, res) => sendStatic(res, 6 * 3600, () => agencyStops(req.params.agency)));
+app.get("/api/explore/:agency/stops/:stop", (req, res) => sendStatic(res, 10, () => stopBoard(req.params.agency, req.params.stop)));
+app.get("/api/explore/:agency/vehicles", (req, res) => sendStatic(res, 10, () => agencyVehicles(req.params.agency)));
+app.get("/api/explore/:agency/trips/:trip", (req, res) => sendStatic(res, 10, () => tripDetail(req.params.agency, req.params.trip, { date: dateParam(req) })));
+app.get("/api/explore/:agency/alerts", (req, res) => sendStatic(res, 60, () => agencyAlerts(req.params.agency)));
+
+// =============================================
+// BIKE SHARE: GBFS feeds (see gbfs.js)
+// =============================================
+
+app.get("/api/bikeshare/:system/stations", (req, res) => sendStatic(res, 30, () => bikeStations(req.params.system)));
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isMain && !process.env.VERCEL && !process.env.NOW_REGION) {

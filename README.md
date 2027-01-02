@@ -56,19 +56,25 @@ California agencies, their stops and schedules, and Metro Bike Share stations.
   color it green (working), yellow (up, but old, empty, not matching or about to
   expire) or red (down). The checks are in `server/status.js`, at
   `/api/status/{agency}/{realtime|schedule}`.
+- **Agency pages**: `/agencies` lists every agency with its logo, and each has its own
+  pages at `/agencies/{id}`: overview, routes, stops or stations, timetables, live
+  vehicles, trips and alerts (where it has an alerts feed). They join the static GTFS with
+  the realtime feeds in `server/explore.js`, at `/api/explore/{agency}/…`.
 - **Agencies** all live in one file, [`public/data/agencies.json`](public/data/agencies.json):
   id, name, colour, website, [Wikimedia Commons](https://commons.wikimedia.org/)
   logo (`null` where Commons has none), and realtime and static GTFS URLs. LA
-  Metro's `rail` and `bus` entries also hold their line names and colours; Metro
-  Bike Share's holds its GBFS URL. The server, the browser and
+  Metro's `rail` and `bus` entries also hold their line names and colours. The server, the browser and
   `scripts/build_stops.py` all read it. **Adding an agency** is one new entry
   there (`"type": "gtfs-rt"`).
 - **Light and dark mode**: the button in the panel header cycles System, Light
   and Dark (remembered). Bootstrap's own dark theme covers the panels, and the
   map uses the same keyless OpenStreetMap tiles, inverted with a CSS filter, so
   dark mode needs no API key either.
-- **Metro Bike Share** stations and live bike / dock counts come from the public
-  [GBFS feed](https://bikeshare.metro.net/about/data), refreshed every minute.
+- **Bike share** systems have their own list, [`public/data/bikeshare.json`](public/data/bikeshare.json),
+  their own section in the map panel and their own pages at `/bikeshare`. **Adding a system**
+  is one new entry there with its GBFS address (`gbfs.json`, or the folder its files are
+  in). The server reads the feeds (`server/gbfs.js`, GBFS 1 to 3). For now that's
+  [Metro Bike Share](https://bikeshare.metro.net/about/data).
 - Each layer can be switched on or off from the panel; the choice is remembered.
 
 Built with [Leaflet](https://leafletjs.com/) and [Material Design Icons](https://pictogrammers.com/library/mdi/) on [OpenStreetMap](https://www.openstreetmap.org/) tiles (no API key) and [Bootstrap 5](https://getbootstrap.com/),
@@ -94,7 +100,7 @@ server/            server modules
 views/             pages, as Handlebars templates (.html), rendered with res.render
   partials/        shared pieces, such as the <head>
 public/            files the browser fetches, served as-is at /public (no build step)
-  data/            agencies.json (hand-edited), stops.json (generated)
+  data/            agencies.json and bikeshare.json (hand-edited), stops.json (generated)
   js/core/         config, helpers, theme
   js/sources/      where predictions and schedules come from
   js/layers/       what's drawn on the map
@@ -109,14 +115,20 @@ test/              API tests (node --test)
 | `server/gtfsrt.js` | Agencies' GTFS-realtime feeds: download, decode, cache |
 | `server/gtfs-static.js` | Agencies' static GTFS: stops, trip timetables, scheduled departures |
 | `server/rail-lines.js` | Works out the rail lines to draw from GTFS shapes |
+| `server/explore.js` | What the agency pages show: schedules and live data joined |
+| `server/gbfs.js` | Bike share systems' GBFS feeds |
 | `server/status.js` | Feed checks for the status pages |
 | `public/feeds/` | Script and styles for the feed status pages |
 | `server/pages.js` | The pages' routes and what they pass to their templates |
 | `views/index.html` | The map page and its layer panel |
 | `views/feeds.html` | Feed status page, used for both realtime and schedules |
+| `views/agencies.html` | List of agencies, and of bike share systems |
+| `views/agency.html` | Frame of every page about one agency or bike share system |
+| `public/agencies/` | Scripts (one per tab, plus `common.js`) and styles for those pages |
 | `views/partials/head.html` | `<head>` contents every page shares |
 | `public/css/main.css` | Map, marker and panel styles on top of Bootstrap, light and dark |
 | `public/data/agencies.json` | Every agency: names, colours, logos, feed URLs |
+| `public/data/bikeshare.json` | Every bike share system: name, colour, logo, GBFS address |
 | `public/data/stops.json` | Metro stop names, locations, lines and headsigns (generated) |
 | `public/js/boot.js` | Loads `agencies.json`, then the scripts below in order |
 | `public/js/core/config.js` | Settings and timings; agency tables derived from `agencies.json` |
@@ -128,6 +140,6 @@ test/              API tests (node --test)
 | `public/js/layers/lines.js` | Rail lines layer |
 | `public/js/layers/stops.js` | Stops layer, stop arrivals board, the selected trip's stops on the map |
 | `public/js/layers/vehicles.js` | Train and bus markers, trip updates, trip panel |
-| `public/js/layers/bikeshare.js` | Metro Bike Share stations and popups |
+| `public/js/layers/bikeshare.js` | Bike share stations and popups, a layer per system |
 | `public/js/app.js` | Map setup, layer toggles, start-up |
 | `scripts/build_stops.py` | Rebuilds `public/data/stops.json` from Metro's GTFS |

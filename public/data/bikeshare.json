@@ -1,0 +1,12 @@
+{
+  "$comment": "Every bike share system on the map and at /bikeshare, apart from the transit agencies in agencies.json. Read by the server (server/gbfs.js) and the browser (public/js/boot.js). To add one, add an entry: its id, name, color, website, logo (an image URL, or null) and gbfs, the system's GBFS feed. gbfs is either its gbfs.json address or the folder its files are in, ending with a slash. Versions 1 to 3 work; only systems with stations show up. short: a shorter name for the map panel, when it needs one.",
+  "systems": {
+    "metro": {
+      "name": "Metro Bike Share",
+      "website": "https://bikeshare.metro.net",
+      "color": "#16A34A",
+      "logo": null,
+      "gbfs": "https://gbfs.bcycle.com/bcycle_lametro/"
+    }
+  }
+}

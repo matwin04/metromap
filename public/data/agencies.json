@@ -1,5 +1,5 @@
 {
-  "$comment": "Every agency on the map. Read by the server (server/agencies.js) and the browser (public/js/boot.js); scripts/build_stops.py reads rail.static and bus.static. type: gtfs-rt (GTFS-realtime positions and trip updates plus static GTFS, decoded by the server at /api/gtfsrt/{id}/… and /api/static/{id}/…) or gbfs (bike share). rail and bus are LA Metro, which have their own rows in the panel; the birch.catenarymaps.org URLs are Catenary Maps' keyless relay of an agency's GTFS-realtime feed. logo: Wikimedia Commons file, null when Commons has none. color: used where the GTFS has no route colour. tripIdSuffix / routeIdSuffix: regexes stripped from trip / route ids in both the realtime and static data. kind: what it runs, for the mode filter (subway, lightrail, rail or bus), until its GTFS route types have loaded; bus when left out, and set per line for Metro Rail. routeIdPrefix: regex stripped from route ids for display only.",
+  "$comment": "Every agency on the map. Read by the server (server/agencies.js) and the browser (public/js/boot.js); scripts/build_stops.py reads rail.static and bus.static. type: gtfs-rt (GTFS-realtime positions and trip updates plus static GTFS, decoded by the server at /api/gtfsrt/{id}/… and /api/static/{id}/…). Bike share systems are in bikeshare.json. rail and bus are LA Metro, which have their own rows in the panel; the birch.catenarymaps.org URLs are Catenary Maps' keyless relay of an agency's GTFS-realtime feed. logo: Wikimedia Commons file, null when Commons has none. color: used where the GTFS has no route colour. tripIdSuffix / routeIdSuffix: regexes stripped from trip / route ids in both the realtime and static data. kind: what it runs, for the mode filter (subway, lightrail, rail or bus), until its GTFS route types have loaded; bus when left out, and set per line for Metro Rail. routeIdPrefix: regex stripped from route ids for display only.",
   "agencies": {
     "rail": {
       "type": "gtfs-rt",
@@ -104,15 +104,6 @@
           "badge": "J"
         }
       }
-    },
-    "bikeshare": {
-      "type": "gbfs",
-      "name": "Metro Bike Share",
-      "short": "Bike Share",
-      "website": "https://bikeshare.metro.net",
-      "color": "#16A34A",
-      "logo": null,
-      "gbfs": "https://gbfs.bcycle.com/bcycle_lametro/"
     },
     "foothill": {
       "type": "gtfs-rt",
