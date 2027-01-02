@@ -332,6 +332,19 @@
         "https://metrolinktrains.com/globalassets/about/gtfs/gtfs.zip"
       ]
     },
+    "sdmts": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "San Diego MTS",
+      "routeWord": "Line",
+      "realtime": {
+        "vehicles": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-mts~rt~onebusaway~rt&feed_type=vehicle",
+        "trips": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-mts~rt~onebusaway~rt&feed_type=trip"
+      },
+      "static": [
+        "https://www.sdmts.com/google_transit_files/google_transit.zip"
+      ]
+    },
     "beachcities": {
       "type": "gtfs-rt",
       "predictions": "gtfs-rt",
