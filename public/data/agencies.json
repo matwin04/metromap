@@ -8,19 +8,12 @@
       "color": "#E16710",
       "logo": "https://commons.wikimedia.org/wiki/Special:FilePath/LAMetroLogo.svg",
       "realtime": {
-        "rail": {
           "vehicles": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~rail~rt&feed_type=vehicle",
           "trips": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~rail~rt&feed_type=trip"
-        },
-        "bus": {
-          "vehicles": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~rt&feed_type=vehicle",
-          "trips": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~rt&feed_type=trip"
-        }
       },
-      "static": {
-        "rail": "https://gitlab.com/LACMTA/gtfs_rail/-/raw/master/gtfs_rail.zip",
-        "bus": "https://gitlab.com/LACMTA/gtfs_bus/-/raw/master/gtfs_bus.zip"
-      },
+      "static": [
+        "https://gitlab.com/LACMTA/gtfs_rail/-/raw/master/gtfs_rail.zip"
+      ],
       "predictions": "gtfs-rt",
       "swiftly": {
         "rail": "lametro-rail",
