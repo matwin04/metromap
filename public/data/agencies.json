@@ -296,6 +296,30 @@
         "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-commerce-municipal-bus-lines-gtfs-994.zip?alt=media"
       ]
     },
+    "lametro": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "LA Metro GTFS",
+      "realtime": {
+        "vehicles": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~rail~rt&feed_type=vehicle",
+        "trips": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metro~losangeles~rail~rt&feed_type=trip"
+      },
+      "static": [
+        "https://gitlab.com/LACMTA/gtfs_rail/raw/master/gtfs_rail.zip"
+      ]
+    },
+    "nctd": {
+      "type": "gtfs-rt",
+      "predictions": "gtfs-rt",
+      "name": "NCTD",
+      "realtime": {
+        "vehicles": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-northcountrytransitdistrict~rt&feed_type=vehicle",
+        "trips": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-northcountrytransitdistrict~rt&feed_type=trip"
+      },
+      "static": [
+        "https://www.gonctd.com/google_transit.zip"
+      ]
+    },
     "metrolink":{
       "type":"gtfs-rt",
       "predictions":"gtfs-rt",
@@ -303,7 +327,10 @@
       "realtime":{
         "vehicles":"https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metrolinktrains~rt&feed_type=vehicle",
         "trips":"https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metrolinktrains~rt&feed_type=trip"
-      }
+      },
+      "static": [
+        "https://metrolinktrains.com/globalassets/about/gtfs/gtfs.zip"
+      ]
     },
     "beachcities": {
       "type": "gtfs-rt",
