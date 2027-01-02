@@ -18,9 +18,9 @@ California agencies, their stops and schedules, Metro Bike Share stations, and V
   Re-run `python3 scripts/build_stops.py` when Metro publishes a new schedule.
 - **Rail lines**: the tracks of every subway, light rail and commuter rail route
   (Metro Rail, Metrolink, NCTD's Coaster and Sprinter) are drawn in the line's
-  colour, from the GTFS `shapes.txt`. `server/rail-lines.js` keeps one copy of each
-  track and dashes the stretches lines share, so every colour shows. Metrolink's trips
-  don't name their shape, so it's matched by the stations it passes.
+  colour, from the GTFS `shapes.txt`. The points are used exactly
+  as the file has them: nothing is simplified, merged or moved. Metrolink's trips
+  don't name their shape, so the stations it passes say which line's colour it gets.
 - **Mode filter**: Subway, Light rail, Commuter rail, Bus and Bike buttons at the top of
   the panel, by GTFS `route_type`. They apply to vehicles, lines and stops.
 - **Other agencies**: Foothill Transit, OC Bus (OCTA), Pasadena Transit, LADOT
@@ -116,7 +116,6 @@ test/              API tests (node --test)
 | `server/agencies.js` | Reads `public/data/agencies.json` for the server |
 | `server/gtfsrt.js` | Agencies' GTFS-realtime feeds: download, decode, cache |
 | `server/gtfs-static.js` | Agencies' static GTFS: stops, trip timetables, scheduled departures |
-| `server/rail-lines.js` | Works out the rail lines to draw from GTFS shapes |
 | `server/explore.js` | What the agency pages show: schedules and live data joined |
 | `server/gbfs.js` | Bike and scooter share systems' GBFS feeds |
 | `server/status.js` | Feed checks for the status pages |

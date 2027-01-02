@@ -6,12 +6,11 @@
 // and the API's responses are cached by the CDN.
 //
 //   stopsFile(agency)                 stops, routes and stop id aliases for the map
-//   linesFile(agency)                 tracks of the agency's rail routes, to draw on the map
+//   linesFile(agency)                 the agency's rail routes with their raw shapes.txt points, to draw on the map
 //   tripSchedule(agency, tripId)      a trip's scheduled stop times
 //   stopDepartures(agency, stopId)    scheduled departures from a stop around now
 import { Unzip, UnzipInflate, unzipSync } from "fflate";
 import { FeedError, SCHEDULES } from "./gtfsrt.js";
-import { railLines, routeKind } from "./rail-lines.js";
 
 const TIME_ZONE = "America/Los_Angeles"; // every agency here runs on LA time
 const LOAD_TTL_MS = 12 * 3600_000; // reload twice a day to pick up new schedules
@@ -154,6 +153,38 @@ const colour = (v) => (/^[0-9A-Fa-f]{6}$/.test(v.replace(/^#/, "")) ? `#${v.repl
 function metres(a, b) {
   const lat = ((a[0] + b[0]) / 2) * (Math.PI / 180);
   return Math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * 111320 * Math.cos(lat));
+}
+
+// What runs on a route, from GTFS route_type (and its extended types): the map's mode filter.
+export function routeKind(type) {
+  if (type === "") return "bus";
+  const t = Number(type);
+  if (t === 1 || (t >= 400 && t < 500)) return "subway";
+  if (t === 0 || t === 5 || (t >= 900 && t < 1000)) return "lightrail";
+  if (t === 2 || t === 12 || (t >= 100 && t < 200)) return "rail";
+  return "bus";
+}
+
+// The route a shape belongs to when the trips don't say: the one with the largest share
+// of its stations within 500 m of the shape, at least half. Only picks; never changes the shape.
+function shapeRoute(points, stations) {
+  let best = null;
+  let most = 0;
+  for (const [route, list] of Object.entries(stations)) {
+    const near = list.filter((s) => points.some((p, i) => metresToSegment(s, p, points[i + 1] || p) <= 500)).length;
+    const share = list.length ? near / list.length : 0;
+    if (share >= 0.5 && share > most) [best, most] = [route, share];
+  }
+  return best;
+}
+
+function metresToSegment(p, a, b) {
+  const k = Math.cos(p[0] * (Math.PI / 180));
+  const [ax, ay, bx, by] = [(a[1] - p[1]) * k, a[0] - p[0], (b[1] - p[1]) * k, b[0] - p[0]];
+  const [dx, dy] = [bx - ax, by - ay];
+  const len2 = dx * dx + dy * dy;
+  const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+  return Math.hypot(ax + t * dx, ay + t * dy) * 111320;
 }
 
 // ALL CAPS names ("HASTER-ORANGEWOOD") read better in title case.
@@ -383,20 +414,22 @@ function parse(agencyId, files) {
     });
     for (const [id, pts] of points) shapes.set(id, pts.sort((a, b) => a[0] - b[0]).map(([, lat, lon]) => [lat, lon]));
   }
-  const longestTrip = {}; // rail route -> its trip with the most stops
-  trips.forEach((t, i) => {
-    if (!routeShapes[t.route] || tripStart[i] < 0) return;
-    const best = longestTrip[t.route];
-    if (best == null || tripEnd[i] - tripStart[i] > tripEnd[best] - tripStart[best]) longestTrip[t.route] = i;
-  });
-  const lines = railLines(
-    railIds.map((id) => {
-      const trip = longestTrip[id];
-      const stations = trip == null ? [] : [...tStop.subarray(tripStart[trip], tripEnd[trip])].map((i) => [stops[i].lat, stops[i].lon]);
-      return { id, name: routes[id].short || routes[id].desc || id, color: routes[id].color, kind: routes[id].kind, shapeIds: [...routeShapes[id]], stations };
-    }),
-    shapes
-  );
+  // Each route gets every shape its trips name, points exactly as the file has them.
+  // When no trip names one (Metrolink), stations say which line a shape belongs to.
+  if (railIds.length && railIds.every((id) => !routeShapes[id].size)) {
+    const stations = Object.fromEntries(railIds.map((id) => [id, stops.filter((_, i) => stopRoutes[i].has(id)).map((s) => [s.lat, s.lon])]));
+    for (const [shape, points] of shapes) {
+      const route = shapeRoute(points, stations);
+      if (route) routeShapes[route].add(shape);
+    }
+  }
+  const lines = railIds.map((id) => ({
+    route: id,
+    name: routes[id].short || routes[id].desc || id,
+    color: routes[id].color,
+    kind: routes[id].kind,
+    shapes: [...routeShapes[id]].filter((s) => shapes.has(s)).map((s) => ({ id: s, points: shapes.get(s) }))
+  }));
 
   return {
     agencyId,
