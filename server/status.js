@@ -1,5 +1,5 @@
 // server/status.js
-// Checks each agency's feeds for the pages in public/feeds/. Every feed gets a
+// Checks each agency's feeds for the pages at /feeds/…. Every feed gets a
 // level the pages colour: ok (working), warn (up, but the map won't get much out of
 // it) or down, with one line saying why.
 import { AGENCIES, FEED_TYPES, FeedError, getFeed } from "./gtfsrt.js";

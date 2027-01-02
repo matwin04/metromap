@@ -52,7 +52,7 @@ const ANIMATE_MIN_ZOOM = 12; // below this, markers jump instead of gliding (che
 const PREDICTIONS_REFRESH_MS = 30000; // trip updates, only while a stop or vehicle panel is open
 
 // LA Metro's stop names + locations, built from Metro's static GTFS by scripts/build_stops.py.
-const STOPS_URL = "data/stops.json";
+const STOPS_URL = "/public/data/stops.json";
 const STOP_ZOOM = 15; // bus stops appear at or above this zoom (rail stations always)
 const MAX_STOP_ROUTES = 12; // routes to fetch trip updates for, for one stop's arrivals
 const MAX_ARRIVALS = 15;

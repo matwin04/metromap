@@ -274,24 +274,24 @@ test("unknown agencies and feeds are 404s, upstream failures 502s", async () => 
 
 test("serves the site but not the server code", async () => {
   assert.equal((await get("/")).status, 200);
-  for (const file of ["/js/boot.js", "/js/core/config.js", "/js/core/theme.js", "/css/main.css", "/img/rail.svg", "/data/stops.json"]) {
+  for (const file of ["/public/js/boot.js", "/public/js/core/config.js", "/public/css/main.css", "/public/img/rail.svg", "/public/data/stops.json"]) {
     assert.equal((await get(file)).status, 200, file);
   }
-  for (const file of ["/gtfsrt.js", "/server/gtfsrt.js", "/main.js", "/package.json", "/public/index.html"]) {
+  for (const file of ["/gtfsrt.js", "/server/gtfsrt.js", "/main.js", "/package.json", "/views/index.html", "/public/../main.js"]) {
     assert.equal((await get(file)).status, 404, file);
   }
 });
 
-test("index.html's boot script loads every script in public/js", async () => {
+test("the map's boot script loads every script in public/js", async () => {
   const { readdir } = await import("node:fs/promises");
-  const boot = await (await get("/js/boot.js")).text();
+  const boot = await (await get("/public/js/boot.js")).text();
   const files = (await readdir(new URL("../public/js", import.meta.url), { recursive: true })).filter((f) => f.endsWith(".js") && f !== "boot.js");
   for (const f of files) assert.ok(boot.includes(`"js/${f}"`), `boot.js doesn't load js/${f}`);
-  for (const [, src] of boot.matchAll(/"(js\/[^"]+\.js)"/g)) assert.equal((await get(`/${src}`)).status, 200, src);
+  for (const [, src] of boot.matchAll(/"(js\/[^"]+\.js)"/g)) assert.equal((await get(`/public/${src}`)).status, 200, src);
 });
 
 test("agencies.json is the one agency list, for the server and the browser", async () => {
-  const res = await get("/data/agencies.json");
+  const res = await get("/public/data/agencies.json");
   assert.equal(res.status, 200);
   const { agencies } = await res.json();
   const { AGENCIES } = await import("../server/agencies.js");
@@ -312,7 +312,7 @@ test("agencies.json is the one agency list, for the server and the browser", asy
 });
 
 test("nothing uses Swiftly or a WebSocket any more", async () => {
-  assert.doesNotMatch(await (await get("/data/agencies.json")).text(), /wss:|swiftly/i);
+  assert.doesNotMatch(await (await get("/public/data/agencies.json")).text(), /wss:|swiftly/i);
   assert.equal((await get("/api/swiftly?path=real-time/lametro/predictions")).status, 404);
 });
 
@@ -376,5 +376,21 @@ test("feed checks say what's working, doubtful and down", async () => {
   assert.equal(old.level, "down");
   assert.match(old.checks[0].detail, /expired/);
   assert.equal((await get("/api/status/nope/realtime")).status, 404);
-  for (const page of ["realtime.html", "schedules.html", "feeds.js", "feeds.css"]) assert.equal((await get(`/feeds/${page}`)).status, 200, page);
+});
+
+test("pages render from views, and every file they link to exists", async () => {
+  const pages = { "/": "LA Transit Live", "/feeds/realtime": "Realtime feeds", "/feeds/schedules": "Schedule feeds" };
+  for (const [url, title] of Object.entries(pages)) {
+    const res = await get(url);
+    assert.equal(res.status, 200, url);
+    assert.match(res.headers.get("content-type"), /text\/html/);
+    const html = await res.text();
+    assert.ok(html.includes(`<title>${title}`), url);
+    assert.doesNotMatch(html, /\{\{/);
+    const files = [...html.matchAll(/(?:href|src)="(\/[^"]*)"/g)].map((m) => m[1]);
+    assert.ok(files.length > 3);
+    for (const file of files) assert.equal((await get(file)).status, 200, `${url} -> ${file}`);
+  }
+  assert.match(await (await get("/feeds/schedules")).text(), /active" href="\/feeds\/schedules" aria-current="page"/);
+  assert.ok((await get("/feeds/realtime.html")).url.endsWith("/feeds/realtime"));
 });
