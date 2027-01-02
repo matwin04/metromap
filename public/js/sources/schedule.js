@@ -120,10 +120,9 @@ function tripPrediction(vehicle) {
   const tripId = vehicle.data.vehicle?.trip?.tripId != null ? String(vehicle.data.vehicle.trip.tripId) : null;
   const sched = tripScheduleFor(vehicle.mode, tripId);
   const trip = sched?.trip || null;
-  const tu = tripUpdates[vehicle.key];
-  const tuOk = tu?.stops.length && (!tripId || String(tu.tripId) === tripId);
+  const tu = tripUpdateFor(vehicle);
 
-  if (tuOk) {
+  if (tu?.stops.length) {
     const stops = withSchedule(vehicle.mode, tu.stops, trip, now);
     if (stops.length) return { source: "feed", tu: { ...tu, stops }, stops, all: trip?.stops || null, ...tripInfo(trip) };
   }
@@ -148,8 +147,7 @@ function stopBoardRows(stop, now) {
   const byTrip = new Map(deps.map((d) => [String(d.tripId), d]));
   const seen = new Set();
   for (const row of live) {
-    const tripId = tripUpdates[row.key]?.tripId;
-    const d = tripId != null && byTrip.get(String(tripId));
+    const d = row.tripId != null && byTrip.get(row.tripId);
     if (!d) continue;
     seen.add(String(d.tripId));
     row.stop = { ...row.stop, scheduled: d.time };
@@ -159,6 +157,7 @@ function stopBoardRows(stop, now) {
   const rows = [...live];
   for (const d of deps) {
     if (seen.has(String(d.tripId)) || d.time < now - 60) continue;
+    if (tripUpdates[`${stop.mode}:${d.tripId}`]?.relationship === "CANCELED") continue;
     const route = routeFor(stop.mode, d.routeId);
     if (!route) continue;
     const key = findVehicleByTrip(stop.mode, String(d.tripId));

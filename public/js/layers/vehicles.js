@@ -5,7 +5,7 @@
 // =========================
 
 const vehicles = {}; // key -> { key, mode, id, route, marker, timestamp, lastSeen, data, anim }
-const tripUpdates = {}; // key -> { vehicleId, tripId, routeId, directionId, startTime, relationship, stops, lastSeen }
+const tripUpdates = {}; // "<mode>:<trip id>" -> { mode, vehicleId, tripId, routeId, directionId, startTime, relationship, stops, lastSeen }
 const feeds = Object.fromEntries(MODES.map((m) => [m, []])); // open feeds / pollers per mode
 let selectedKey = null;
 
@@ -141,7 +141,6 @@ function removeVehicle(key) {
   if (v.anim) cancelAnimationFrame(v.anim);
   v.marker.remove();
   delete vehicles[key];
-  delete tripUpdates[key];
   if (selectedKey === key) closeTripPanel();
   else if (selectedStop) scheduleStopPanel();
 }
@@ -229,7 +228,9 @@ function handlePosition(mode, data) {
 function handleTripUpdate(mode, tu) {
   const tripId = tu?.trip?.tripId != null ? String(tu.trip.tripId) : null;
   // Some feeds (Foothill) leave the vehicle out of trip updates: find it by trip.
-  const vehicleKey = tu?.vehicle?.id ? `${mode}:${tu.vehicle.id}` : findVehicleByTrip(mode, tripId);
+  // "block_169_schedBasedVehicle" is Metro's stand-in for a train or bus not assigned yet.
+  const vehicleId = /schedBasedVehicle/.test(tu?.vehicle?.id) ? null : tu?.vehicle?.id;
+  const vehicleKey = vehicleId ? `${mode}:${vehicleId}` : findVehicleByTrip(mode, tripId);
   if (!vehicleKey && !tripId) return;
 
   const routeId = tu.trip?.routeId || (vehicleKey && vehicles[vehicleKey]?.route.code);
@@ -252,10 +253,9 @@ function handleTripUpdate(mode, tu) {
     .filter((s) => Number.isFinite(s.time) || s.delay != null)
     .sort((a, b) => a.stopSequence - b.stopSequence);
 
-  // Trips with no vehicle on the map are still listed on stop boards.
-  const key = vehicleKey || `${mode}:trip:${tripId}`;
-  if (vehicleKey && tripId) delete tripUpdates[`${mode}:trip:${tripId}`];
-  tripUpdates[key] = {
+  // Keyed by trip, not vehicle: feeds list a vehicle's later trips too (LA Metro does).
+  tripUpdates[tripId ? `${mode}:${tripId}` : vehicleKey] = {
+    mode,
     vehicleId: vehicleKey ? vehicleKey.slice(mode.length + 1) : null,
     tripId,
     routeId,
@@ -265,9 +265,12 @@ function handleTripUpdate(mode, tu) {
     stops,
     lastSeen: Date.now()
   };
+}
 
-  if (key === selectedKey) renderTripPanel();
-  else if (selectedStop?.mode === mode) scheduleStopPanel();
+// The trip update for the trip a vehicle is on now.
+function tripUpdateFor(vehicle) {
+  const tripId = vehicle.data.vehicle?.trip?.tripId;
+  return tripUpdates[tripId ? `${vehicle.mode}:${tripId}` : vehicle.key] || null;
 }
 
 // Trip updates arrive in batches; redraw an open arrivals board at most once a second.
@@ -383,22 +386,21 @@ function renderTripPanel(resetScroll = false) {
   const { route, mode } = vehicle;
   const v = vehicle.data.vehicle;
   const tripId = v.trip?.tripId;
-  const tu = tripUpdates[selectedKey];
-  const hasTrip = tu && (!tripId || String(tu.tripId) === String(tripId));
+  const tu = tripUpdateFor(vehicle);
   const pred = tripPrediction(vehicle);
 
   const now = Date.now() / 1000;
   const stops = pred.stops.filter((s) => s.time >= now - 30);
-  const status = delayStatus(mode, pred.tu || (hasTrip ? tu : null), stops);
+  const status = delayStatus(mode, pred.tu || tu, stops);
   if (status.cls === "unknown" && pred.source === "schedule") Object.assign(status, { label: "Scheduled times", detail: "No live prediction for this trip" });
   if (status.cls === "unknown" && pred.source === "feed") Object.assign(status, { label: "Live predictions", detail: "" });
   if (status.cls === "unknown" && (pred.source === "none" || pred.source === "loading")) Object.assign(status, { label: pred.source === "none" ? "No prediction yet" : "Loading…", detail: "" });
   const updated = vehicle.timestamp ? formatClock(vehicle.timestamp) : "—";
 
   // Current trip: where it's headed and when it started, from the trip update or the position report.
-  const directionId = (hasTrip ? tu.directionId : null) ?? v.trip?.directionId;
-  const headsign = pred.headsign || tripHeadsign(mode, { ...(hasTrip ? tu : {}), directionId, stops: pred.all || (hasTrip ? tu.stops : []) }, route);
-  const startTime = (hasTrip && tu.startTime) || v.trip?.startTime;
+  const directionId = tu?.directionId ?? v.trip?.directionId;
+  const headsign = pred.headsign || tripHeadsign(mode, { directionId, stops: pred.all || tu?.stops }, route);
+  const startTime = tu?.startTime || v.trip?.startTime;
   const desc = routeInfo(mode, route.code)?.desc;
   const nextStop = stops.find((s) => s.relationship !== "SKIPPED");
 
