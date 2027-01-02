@@ -138,7 +138,8 @@ function removeVehicle(key) {
   const v = vehicles[key];
   if (!v) return;
   if (v.anim) cancelAnimationFrame(v.anim);
-  v.marker.remove();
+  // Out of the layer, not just off the map: a layer redraws every marker it still holds when it's turned back on.
+  layers[v.mode].removeLayer(v.marker);
   delete vehicles[key];
   if (selectedKey === key) closeTripPanel();
   else if (selectedStop) scheduleStopPanel();

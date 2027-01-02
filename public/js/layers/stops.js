@@ -184,7 +184,7 @@ function renderStops() {
       if (show && !stop.marker) {
         stop.marker = stopMarker(stop).addTo(layers.stops);
       } else if (!show && stop.marker) {
-        stop.marker.remove();
+        layers.stops.removeLayer(stop.marker); // marker.remove() would leave it in the layer
         stop.marker = null;
       } else if (stop.marker) {
         stop.marker.setStyle(stopStyle(stop));
