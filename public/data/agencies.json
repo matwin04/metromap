@@ -308,6 +308,14 @@
         "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-commerce-municipal-bus-lines-gtfs-994.zip?alt=media"
       ]
     },
+    "metrolink":{
+      "type":"gtfs-rt",
+      "predictions":"gtfs-rt",
+      "realtime":{
+        "vehicles":"https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metrolinktrains~rt&feed_type=vehicle",
+        "trips":"https://birch.catenarymaps.org/gtfs_rt?feed_id=f-metrolinktrains~rt&feed_type=trip"
+      }
+    },
     "beachcities": {
       "type": "gtfs-rt",
       "predictions": "gtfs-rt",
