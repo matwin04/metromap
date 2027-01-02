@@ -112,7 +112,7 @@ test/              API tests (node --test)
 
 | File | What it does |
 | --- | --- |
-| `main.js` | Express server: the site, `/api/gtfsrt`, `/api/static`, `/api/status` |
+| `main.js` | Express server: template setup, every page and every `/api/*` route |
 | `server/agencies.js` | Reads `public/data/agencies.json` for the server |
 | `server/gtfsrt.js` | Agencies' GTFS-realtime feeds: download, decode, cache |
 | `server/gtfs-static.js` | Agencies' static GTFS: stops, trip timetables, scheduled departures |
@@ -121,7 +121,6 @@ test/              API tests (node --test)
 | `server/gbfs.js` | Bike and scooter share systems' GBFS feeds |
 | `server/status.js` | Feed checks for the status pages |
 | `public/feeds/` | Script and styles for the feed status pages |
-| `server/pages.js` | The pages' routes and what they pass to their templates |
 | `views/index.html` | The map page and its layer panel |
 | `views/feeds.html` | Feed status page, used for both realtime and schedules |
 | `views/agencies.html` | List of agencies, and of bike share systems |

@@ -1,6 +1,7 @@
 <nav class="nav nav-tabs" aria-label="Feeds and agencies">
-  {{#each tabs}}
-  <a class="nav-link{{#if active}} active{{/if}}" href="{{href}}"{{#if active}} aria-current="page"{{/if}}>{{name}}</a>
-  {{/each}}
+  <a class="nav-link{{#if agencies}} active{{/if}}" href="/agencies"{{#if agencies}} aria-current="page"{{/if}}>Agencies</a>
+  <a class="nav-link{{#if bikeshare}} active{{/if}}" href="/bikeshare"{{#if bikeshare}} aria-current="page"{{/if}}>Bikes &amp; scooters</a>
+  <a class="nav-link{{#if realtime}} active{{/if}}" href="/feeds/realtime"{{#if realtime}} aria-current="page"{{/if}}>Realtime (GTFS-RT)</a>
+  <a class="nav-link{{#if schedules}} active{{/if}}" href="/feeds/schedules"{{#if schedules}} aria-current="page"{{/if}}>Schedules (GTFS)</a>
   <a class="nav-link ms-auto" href="/">Back to map</a>
 </nav>

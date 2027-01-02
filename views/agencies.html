@@ -10,14 +10,18 @@
   <body class="feeds-page agencies-page">
     <main class="container">
       <header class="d-flex align-items-center gap-2">
-        <h1>{{heading}}</h1>
+        <h1>{{#if bikeshare}}Bikes &amp; scooters{{else}}Agencies{{/if}}</h1>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Change theme"></button>
       </header>
 
       {{> tabs}}
 
       {{#if notice}}<p class="notice" role="alert">{{notice}}</p>{{/if}}
-      <p>{{intro}}</p>
+      {{#if bikeshare}}
+      <p>Pick a system to see where its bikes and scooters are right now.</p>
+      {{else}}
+      <p>Pick an agency to explore its routes, stops, schedules and live vehicles.</p>
+      {{/if}}
 
       <ul class="agency-grid">
         {{#each cards}}

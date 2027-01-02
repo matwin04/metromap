@@ -15,12 +15,21 @@
 
       {{> tabs}}
 
-      <p>{{intro}}</p>
+      {{#if realtime}}
+      <p>Live vehicle positions, trip updates and alerts from each agency. Refreshes every minute.</p>
       <ul class="feeds-key" aria-label="What the colors mean">
-        {{#each key}}
-        <li><span class="feed-badge {{level}}">{{label}}</span>{{meaning}}</li>
-        {{/each}}
+        <li><span class="feed-badge ok">Working</span>Up, with current data</li>
+        <li><span class="feed-badge warn">Warning</span>Up, but old, empty or not matching</li>
+        <li><span class="feed-badge down">Down</span>Can’t be downloaded or read</li>
       </ul>
+      {{else}}
+      <p>The timetable download for each agency. Where there are two, the second is the backup.</p>
+      <ul class="feeds-key" aria-label="What the colors mean">
+        <li><span class="feed-badge ok">Working</span>Up, with service today</li>
+        <li><span class="feed-badge warn">Warning</span>Ends within a week, or has no service today</li>
+        <li><span class="feed-badge down">Down</span>Can’t be downloaded, is incomplete, or has expired</li>
+      </ul>
+      {{/if}}
 
       <div class="feeds-bar">
         <span id="summary" role="status">Checking…</span>

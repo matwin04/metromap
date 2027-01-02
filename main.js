@@ -3,7 +3,7 @@
 // (public/) and the small API they need (modules in server/).
 // Runs locally with `npm start` and on Vercel (vercel.json routes everything here).
 //
-//   GET /, /feeds/…, /agencies/…, /bikeshare/…   the pages (server/pages.js)
+//   GET /, /feeds/…, /agencies/…, /bikeshare/…   the pages
 //   GET /public/…                           styles, scripts, images and data
 //   GET /api/gtfsrt                         agencies with GTFS-realtime feeds
 //   GET /api/gtfsrt/:agency/:feed           decoded feed as JSON (vehicles | trips | alerts)
@@ -23,19 +23,19 @@ import express from "express";
 import { engine } from "express-handlebars";
 import path from "path";
 import { fileURLToPath } from "url";
+import { AGENCY_DATA } from "./server/agencies.js";
 import { AGENCIES, FEED_TYPES, FeedError, filterRoutes, getFeed } from "./server/gtfsrt.js";
-import { agencyAlerts, agencyRoutes, agencyStops, agencySummary, agencyVehicles, routeTimetable, stopBoard, tripDetail } from "./server/explore.js";
-import pages from "./server/pages.js";
-import { bikeShare } from "./server/gbfs.js";
+import { agencyAlerts, agencyRoutes, agencyStops, agencySummary, agencyVehicles, routeTimetable, stopBoard, tripDetail, tripsWithRoutes } from "./server/explore.js";
+import { BIKE_SYSTEMS, bikeShare } from "./server/gbfs.js";
 import { realtimeStatus, scheduleStatus } from "./server/status.js";
-import { linesFile, loadedStatic, stopDepartures, stopsFile, tripSchedule } from "./server/gtfs-static.js";
+import { linesFile, stopDepartures, stopsFile, tripSchedule } from "./server/gtfs-static.js";
 
 const app = express();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // =============================================
-// PAGES + STATIC FILES
+// SETUP: template engine and static files
 // Pages are templates in views/ (Handlebars, .html). On Vercel the CDN serves
 // /public, see vercel.json.
 // =============================================
@@ -50,7 +50,78 @@ app.set("views", VIEWS_DIR);
 
 app.use("/public/data", express.static(path.join(PUBLIC_DIR, "data"), { maxAge: "1h" }));
 app.use("/public", express.static(PUBLIC_DIR));
-app.use(pages);
+
+// =============================================
+// PAGES: templates in views/
+// =============================================
+
+app.get("/", (req, res) => {
+  res.render("index", { title: "LA Transit Live" });
+});
+
+app.get("/feeds/realtime", (req, res) => {
+  res.render("feeds", { title: "Realtime feeds · LA Transit Live", kind: "realtime", realtime: true });
+});
+app.get("/feeds/schedules", (req, res) => {
+  res.render("feeds", { title: "Schedule feeds · LA Transit Live", kind: "schedule", schedules: true });
+});
+// where these pages used to be
+app.get("/feeds/realtime.html", (req, res) => res.redirect(301, "/feeds/realtime"));
+app.get("/feeds/schedules.html", (req, res) => res.redirect(301, "/feeds/schedules"));
+
+// Commons turns its SVG logos into PNGs at the width asked for
+const logo = (url) => (url?.includes("Special:FilePath/") ? `${url}?width=320` : url);
+const isRail = (a) => Boolean(a.lines) || a.kind === "rail";
+const agencyCard = ([id, a]) => ({ name: a.name, website: a.website, color: a.color, logo: logo(a.logo), href: `/agencies/${id}`, icon: isRail(a) ? "mdi-train" : "mdi-bus" });
+const bikeCard = ([id, s]) => ({ name: s.name, website: s.website, color: s.color, logo: logo(s.logo), href: `/bikeshare/${id}`, icon: s.kinds?.includes("scooter") ? "mdi-scooter" : "mdi-bike" });
+// What a page's script needs to know, safe inside a <script>
+const embed = (page) => JSON.stringify(page).replace(/</g, "\\u003c");
+
+function agencyList(res, notice) {
+  res.render("agencies", { title: "Agencies · LA Transit Live", agencies: true, cards: Object.entries(AGENCY_DATA).map(agencyCard), notice });
+}
+app.get("/agencies", (req, res) => agencyList(res));
+
+// One agency. Each section is drawn by the script of the same name in public/agencies/.
+app.get(["/agencies/:agency", "/agencies/:agency/:section", "/agencies/:agency/:section/:item"], (req, res) => {
+  const { agency: id, section = "", item = null } = req.params;
+  if (!Object.hasOwn(AGENCY_DATA, id)) return agencyList(res.status(404), "There’s no agency at that address. Pick one below.");
+
+  const a = AGENCY_DATA[id];
+  const stopsWord = isRail(a) ? "Stations" : "Stops";
+  const hasAlerts = Boolean(a.realtime?.alerts);
+  const tabs = { "": "Overview", routes: "Routes", stops: stopsWord, schedules: "Schedules", vehicles: "Vehicles", ...(hasAlerts && { alerts: "Alerts" }) };
+  const exists = item === null ? Object.hasOwn(tabs, section) : ["routes", "stops", "trips"].includes(section);
+  if (!exists) return agencyList(res.status(404), "That page doesn’t exist. Pick an agency below.");
+
+  const tab = section === "trips" ? "vehicles" : section; // a trip is opened from a vehicle
+  res.render("agency", {
+    title: `${tab && `${tabs[tab]} · `}${a.name} · LA Transit Live`,
+    agency: agencyCard([id, a]),
+    back: { name: "All agencies", href: "/agencies" },
+    tabs: Object.entries(tabs).map(([path, name]) => ({ name, href: `/agencies/${id}${path && `/${path}`}`, active: path === tab })),
+    script: section || "overview",
+    page: embed({ id, section, item, stopsWord, hasAlerts, agency: { name: a.name, color: a.color, routeWord: a.routeWord || "", lines: { ...a.lines, ...a.busLines } } })
+  });
+});
+
+function bikeList(res, notice) {
+  res.render("agencies", { title: "Bikes & scooters · LA Transit Live", bikeshare: true, cards: Object.entries(BIKE_SYSTEMS).map(bikeCard), notice });
+}
+app.get("/bikeshare", (req, res) => bikeList(res));
+
+app.get("/bikeshare/:system", (req, res) => {
+  const id = req.params.system;
+  if (!Object.hasOwn(BIKE_SYSTEMS, id)) return bikeList(res.status(404), "There’s no bike share system at that address. Pick one below.");
+  const system = BIKE_SYSTEMS[id];
+  res.render("agency", {
+    title: `${system.name} · LA Transit Live`,
+    agency: bikeCard([id, system]),
+    back: { name: "All bikes & scooters", href: "/bikeshare" },
+    script: "bikeshare",
+    page: embed({ id, agency: { name: system.name, color: system.color, lines: {} } })
+  });
+});
 
 // =============================================
 // LIVE DATA: GTFS-realtime feeds (see gtfsrt.js)
@@ -72,28 +143,10 @@ app.get("/api/gtfsrt", (req, res) => {
   );
 });
 
-// Trip updates don't always say which route or bus they're for (the route filter
-// and the map both need that): fill it in from the vehicle positions, then from the
-// schedule when it's already loaded.
-async function tripsWithRoutes(agency) {
-  const [trips, vehicles] = await Promise.all([getFeed(agency, "trips"), getFeed(agency, "vehicles").catch(() => ({ entity: [] }))]);
-  const byTrip = new Map();
-  for (const e of vehicles.entity || []) if (e.vehicle?.trip?.tripId) byTrip.set(e.vehicle.trip.tripId, e.vehicle);
-  const g = loadedStatic(agency);
-  for (const e of trips.entity || []) {
-    const tu = e.tripUpdate;
-    if (!tu?.trip?.tripId) continue;
-    const v = byTrip.get(tu.trip.tripId);
-    if (!tu.trip.routeId) tu.trip.routeId = v?.trip?.routeId || g?.tripRoute(tu.trip.tripId) || undefined;
-    if (tu.trip.directionId == null && v?.trip?.directionId != null) tu.trip.directionId = v.trip.directionId;
-    if (!tu.vehicle?.id && v?.vehicle?.id) tu.vehicle = { ...v.vehicle };
-  }
-  return trips;
-}
-
 app.get("/api/gtfsrt/:agency/:feed", async (req, res) => {
   try {
-    const feed = req.params.feed === "trips" && Object.hasOwn(AGENCIES, req.params.agency) ? await tripsWithRoutes(req.params.agency) : await getFeed(req.params.agency, req.params.feed);
+    const { agency, feed: type } = req.params;
+    const feed = type === "trips" ? await tripsWithRoutes(agency) : await getFeed(agency, type);
     const routes = String(req.query.routes || "").split(",").filter(Boolean);
     res.setHeader("Cache-Control", "public, s-maxage=10, max-age=5");
     res.json(filterRoutes(feed, routes));
