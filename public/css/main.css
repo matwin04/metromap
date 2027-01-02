@@ -136,7 +136,9 @@ body {
 #header {
   top: 16px;
   left: 16px;
-  width: 300px;
+  width: 320px;
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
 }
 
 #header .card-body {
@@ -998,11 +1000,6 @@ body {
     padding: 10px 12px 4px;
   }
 
-  /* toggles + counts only on small screens */
-  .legend {
-    display: none;
-  }
-
   .layer-list {
     margin-top: 8px;
   }
@@ -1109,7 +1106,7 @@ body {
 .agency-list {
   display: grid;
   gap: 2px;
-  max-height: 34vh;
+  max-height: max(120px, 100dvh - 410px); /* the rest of the panel stays in view */
   margin: 6px 0 0;
   padding: 0;
   overflow-y: auto;
@@ -1118,10 +1115,74 @@ body {
 
 .agency-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
-  padding: 3px 0;
+  padding: 3px 4px 3px 0;
+}
+
+.agency-row[hidden] {
+  display: none;
+}
+
+.feed-only {
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.feed-only:hover,
+.feed-only:focus-visible {
+  color: var(--bs-body-color);
+  background: var(--subtle);
+}
+
+.feed-tools {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.feed-empty {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Mode filter: one button per kind of service */
+.mode-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.mode-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.mode-chip[aria-pressed="true"] {
+  background: var(--bs-body-color);
+  border-color: var(--bs-body-color);
+  color: var(--surface);
+}
+
+.mode-chip[aria-pressed="false"] {
+  text-decoration: line-through;
 }
 
 .agency-row .form-check-label {

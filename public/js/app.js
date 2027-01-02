@@ -24,6 +24,7 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 // Stops sit under bike stations, which sit under buses, which sit under trains.
 // Each vehicle mode (Metro rail, Metro bus, every other agency) has its own layer.
 const layers = {
+  lines: L.layerGroup(),
   stops: L.layerGroup(),
   bike: L.layerGroup(),
   ...Object.fromEntries([...OTHER_MODES, "bus", "rail"].map((mode) => [mode, L.layerGroup()]))
@@ -32,41 +33,90 @@ const layers = {
 const LAYERS = {
   ...Object.fromEntries(MODES.map((mode) => [mode, { start: () => startVehicles(mode), stop: () => stopVehicles(mode) }])),
   bike: { start: startBikes, stop: stopBikes },
-  stops: { start: startStops, stop: stopStops }
+  stops: { start: startStops, stop: stopStops },
+  lines: { start: startLines, stop: stopLines }
 };
 
 // =========================
-// LAYER TOGGLES
+// LAYERS + MODE FILTER
+// A feed is on the map while its own switch is on and the mode filter includes
+// something it runs. Both choices are remembered.
 // =========================
 
-// Every layer is on unless it was switched off.
-function loadLayerPrefs() {
+const shownLayers = {}; // layer -> true while it's on the map
+
+function loadPrefs(key) {
   try {
-    return JSON.parse(localStorage.getItem(LAYERS_STORAGE_KEY)) || {};
+    return JSON.parse(localStorage.getItem(key)) || {};
   } catch {
     return {};
   }
 }
 
-function saveLayerPrefs() {
-  const prefs = {};
-  document.querySelectorAll("[data-layer-toggle]").forEach((el) => (prefs[el.dataset.layerToggle] = el.checked));
-  localStorage.setItem(LAYERS_STORAGE_KEY, JSON.stringify(prefs));
+// Everything is on unless it was switched off.
+const layerPrefs = loadPrefs(LAYERS_STORAGE_KEY);
+const kindPrefs = loadPrefs(KINDS_STORAGE_KEY);
+const kindOn = (kind) => kindPrefs[kind] !== false;
+
+// What a layer's mode filter depends on; null for layers that aren't a feed.
+function layerKinds(name) {
+  if (name === "bike") return ["bike"];
+  return MODES.includes(name) ? feedKinds(name) : null;
 }
 
-function setLayer(name, on) {
-  const row = document.querySelector(`[data-layer-row="${name}"]`);
-  row?.classList.toggle("is-off", !on);
-
-  if (on) {
-    layers[name].addTo(map);
-    LAYERS[name].start();
-  } else {
-    layers[name].remove();
-    LAYERS[name].stop();
-    setLayerCount(name, "Hidden");
+// Puts the map and the panel in line with the switches and the mode filter.
+function syncLayers() {
+  for (const name in LAYERS) {
+    const picked = layerPrefs[name] !== false;
+    const inFilter = layerKinds(name)?.some(kindOn) ?? true;
+    const on = picked && inFilter;
+    if (on !== shownLayers[name]) {
+      shownLayers[name] = on;
+      if (on) {
+        layers[name].addTo(map);
+        if (MODES.includes(name)) setLayerCount(name, "Loading…");
+        LAYERS[name].start();
+      } else {
+        layers[name].remove();
+        LAYERS[name].stop();
+      }
+    }
+    if (!on) setLayerCount(name, picked ? "Mode off" : "Hidden");
+    document.querySelector(`[data-layer-row="${name}"]`)?.classList.toggle("is-off", !on);
+    const toggle = document.querySelector(`[data-layer-toggle="${name}"]`);
+    if (toggle) toggle.checked = picked;
   }
-  if (OTHER_MODES.includes(name)) renderStops(); // an agency's stops follow its buses
+  document.querySelectorAll("[data-kind]").forEach((el) => el.setAttribute("aria-pressed", kindOn(el.dataset.kind)));
+
+  const selected = vehicles[selectedKey];
+  if (selected && !kindOn(selected.route.kind)) closeTripPanel();
+  syncAllVehicles();
+  updateVehicleCounts();
+  renderStops();
+  renderLines();
+  const on = FEED_LAYERS.filter((name) => layerPrefs[name] !== false).length;
+  document.getElementById("feeds-on").textContent = `${on} of ${FEED_LAYERS.length} on`;
+}
+
+function savePrefs() {
+  localStorage.setItem(LAYERS_STORAGE_KEY, JSON.stringify(layerPrefs));
+  localStorage.setItem(KINDS_STORAGE_KEY, JSON.stringify(kindPrefs));
+  syncLayers();
+}
+
+function setFeeds(on) {
+  for (const name of FEED_LAYERS) layerPrefs[name] = on(name);
+  savePrefs();
+}
+
+// Just this feed, moving the map to it if none of it is in view.
+function showOnly(name) {
+  const kinds = layerKinds(name);
+  if (!kinds.some(kindOn)) kinds.forEach((k) => (kindPrefs[k] = true));
+  setFeeds((other) => other === name);
+  const places = name === "bike" ? Object.values(bikeStations).map((s) => s.info) : Object.values(stopIndex[name]);
+  const points = places.filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon)).map((p) => [p.lat, p.lon]);
+  if (points.length && !points.some((p) => map.getBounds().contains(p))) map.fitBounds(points, { padding: [40, 40] });
 }
 
 function setLayerCount(name, text) {
@@ -79,47 +129,68 @@ function markLive() {
 }
 
 // =========================
-// LEGEND
+// PANEL
 // =========================
 
-// The other agencies, in a collapsible group after Metro's bus row: one compact
-// toggle each, with its bus count.
+// Every feed, LA Metro's first, in one searchable list.
+const FEED_LAYERS = ["rail", "bus", "bike", ...OTHER_MODES];
+const FEED_ICONS = { rail: "mdi-train", bus: "mdi-bus", bike: "mdi-bike" };
 
-// The agency's Wikimedia Commons logo, or a bus icon in its colour. A logo that
+// The agency's Wikimedia Commons logo, or an icon in its colour. A logo that
 // fails to load swaps itself for the icon.
-function agencyIcon(a) {
-  const fallback = `<i class="mdi mdi-bus layer-icon" style="color:${esc(a.color)}" aria-hidden="true"></i>`;
-  if (!a.logo) return fallback;
+function agencyIcon(name, a) {
+  const icon = FEED_ICONS[name] || KINDS[a.kind || "bus"].icon;
+  const fallback = `<i class="mdi ${icon} layer-icon" style="color:${name === "rail" ? "var(--strong)" : esc(a.color)}" aria-hidden="true"></i>`;
+  if (!a.logo || FEED_ICONS[name]) return fallback; // Metro's feeds share a logo, so icons tell them apart
   return `<img class="agency-logo" src="${esc(logoUrl(a.logo, 40))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback="${esc(fallback)}" onerror="this.outerHTML=this.dataset.fallback">`;
 }
-function renderAgencyRows() {
-  const rows = OTHER_MODES.map((mode) => {
-    const a = GTFS_RT_AGENCIES[mode];
+
+function renderFeedRows() {
+  document.getElementById("feed-list").innerHTML = FEED_LAYERS.map((name) => {
+    const a = name === "bike" ? AGENCY_DATA.bikeshare : GTFS_RT_AGENCIES[name];
     return `
-      <li class="agency-row" data-layer-row="${esc(mode)}">
+      <li class="agency-row" data-layer-row="${esc(name)}" data-search="${esc(`${a.name} ${a.short || ""} ${name}`.toLowerCase())}">
         <div class="form-check form-switch m-0 min-w-0">
-          <input class="form-check-input" type="checkbox" role="switch" id="layer-${esc(mode)}" data-layer-toggle="${esc(mode)}" checked />
-          <label class="form-check-label text-truncate" for="layer-${esc(mode)}" title="${esc(a.name)}">
-            ${agencyIcon(a)}${esc(a.short || a.name)}
+          <input class="form-check-input" type="checkbox" role="switch" id="layer-${esc(name)}" data-layer-toggle="${esc(name)}" checked />
+          <label class="form-check-label text-truncate" for="layer-${esc(name)}" title="${esc(a.name)}">
+            ${agencyIcon(name, a)}${esc(a.short || a.name)}
           </label>
         </div>
-        <span class="layer-count" data-layer-count="${esc(mode)}">Loading…</span>
+        <span class="layer-count" data-layer-count="${esc(name)}">Loading…</span>
+        <button type="button" class="feed-only" data-only="${esc(name)}" aria-label="Show only ${esc(a.name)}">Only</button>
       </li>`;
+  }).join("");
+
+  const details = document.getElementById("feeds");
+  const saved = localStorage.getItem(AGENCIES_OPEN_KEY);
+  details.open = saved ? saved !== "false" : !matchMedia("(max-width: 600px)").matches; // closed at first on phones, where it would cover the map
+  details.addEventListener("toggle", () => localStorage.setItem(AGENCIES_OPEN_KEY, details.open));
+
+  document.querySelectorAll("[data-only]").forEach((el) => el.addEventListener("click", () => showOnly(el.dataset.only)));
+  document.getElementById("feeds-all").addEventListener("click", () => setFeeds(() => true));
+  document.getElementById("feeds-none").addEventListener("click", () => setFeeds(() => false));
+  document.getElementById("feed-search").addEventListener("input", (e) => {
+    const query = e.target.value.trim().toLowerCase();
+    let found = 0;
+    document.querySelectorAll("#feed-list .agency-row").forEach((row) => {
+      row.hidden = !row.dataset.search.includes(query);
+      if (!row.hidden) found++;
+    });
+    document.getElementById("feed-empty").hidden = found > 0;
   });
-  const open = localStorage.getItem(AGENCIES_OPEN_KEY) !== "false";
-  document.querySelector('[data-layer-row="bus"]').insertAdjacentHTML(
-    "afterend",
-    `<li class="list-group-item agency-group">
-      <details${open ? " open" : ""}>
-        <summary>
-          <span><i class="mdi mdi-bus-multiple layer-icon" aria-hidden="true"></i>Other agencies</span>
-          <i class="mdi mdi-chevron-down agency-chevron" aria-hidden="true"></i>
-        </summary>
-        <ul class="agency-list">${rows.join("")}</ul>
-      </details>
-    </li>`
+}
+
+function renderModeFilter() {
+  const box = document.getElementById("mode-filter");
+  box.innerHTML = Object.entries(KINDS)
+    .map(([kind, k]) => `<button type="button" class="mode-chip" data-kind="${kind}" aria-pressed="true"><i class="mdi ${k.icon}" aria-hidden="true"></i>${k.label}</button>`)
+    .join("");
+  box.querySelectorAll("[data-kind]").forEach((el) =>
+    el.addEventListener("click", () => {
+      kindPrefs[el.dataset.kind] = !kindOn(el.dataset.kind);
+      savePrefs();
+    })
   );
-  document.querySelector(".agency-group details").addEventListener("toggle", (e) => localStorage.setItem(AGENCIES_OPEN_KEY, e.target.open));
 }
 
 function renderLegend() {
@@ -142,9 +213,12 @@ function syncZoomClass() {
   map.getContainer().classList.toggle("is-detail", zoom >= DETAIL_ZOOM);
 }
 
-map.on("zoomend", syncZoomClass);
+map.on("zoomend", () => {
+  syncZoomClass();
+  restyleLines();
+});
 map.on("moveend", () => {
-  syncAllBuses();
+  syncAllVehicles();
   renderStops();
 });
 
@@ -154,20 +228,18 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closePanel();
 });
 
-renderAgencyRows();
+renderFeedRows();
+renderModeFilter();
 renderLegend();
 loadStops(); // stop names for the side panel, even with the Stops layer off
 syncZoomClass();
 
-const prefs = loadLayerPrefs();
-document.querySelectorAll("[data-layer-toggle]").forEach((el) => {
-  const name = el.dataset.layerToggle;
-  el.checked = prefs[name] !== false;
+document.querySelectorAll("[data-layer-toggle]").forEach((el) =>
   el.addEventListener("change", () => {
-    setLayer(name, el.checked);
-    saveLayerPrefs();
-  });
-  setLayer(name, el.checked);
-});
+    layerPrefs[el.dataset.layerToggle] = el.checked;
+    savePrefs();
+  })
+);
+syncLayers();
 
 setInterval(prune, PRUNE_MS);

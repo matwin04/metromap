@@ -32,12 +32,13 @@ function busRoute(code) {
     name: line ? line.name : `Line ${short}`,
     badge: line ? line.badge : short,
     color: type.color,
-    type: line ? "Metro Busway" : `Metro ${type.label}`
+    type: line ? "Metro Busway" : `Metro ${type.label}`,
+    kind: "bus"
   };
 }
 
 // Agencies can have a fleet number label apart from the id ("1700" vs "1700-a2").
-const vehicleLabel = (v) => `${v.mode === "rail" ? "Car" : "Bus"} ${v.data.vehicle?.vehicle?.label || v.id}`;
+const vehicleLabel = (v) => `${v.mode === "rail" ? "Car" : v.route.kind === "bus" ? "Bus" : "Train"} ${v.data.vehicle?.vehicle?.label || v.id}`;
 
 // =========================
 // MARKERS
@@ -66,20 +67,18 @@ function styleVehicle(v) {
   v.marker.setZIndexOffset((v.mode === "rail" ? 500 : 0) + (selected ? 1000 : 0));
 }
 
-// Only buses near the viewport are kept on the map, so zoomed-in views stay light
-// even with every bus in the region streaming in.
-function syncBusVisibility(v, bounds = map.getBounds().pad(0.25)) {
+// Vehicles whose mode is filtered out are kept off the map. So are buses away from
+// the viewport, so zoomed-in views stay light even with every bus in the region streaming in.
+function syncVisibility(v, bounds = map.getBounds().pad(0.25)) {
   const layer = layers[v.mode];
-  const show = v.key === selectedKey || bounds.contains(v.marker.getLatLng());
+  const show = kindOn(v.route.kind) && (v.mode === "rail" || v.key === selectedKey || bounds.contains(v.marker.getLatLng()));
   if (show && !layer.hasLayer(v.marker)) layer.addLayer(v.marker);
   else if (!show && layer.hasLayer(v.marker)) layer.removeLayer(v.marker);
 }
 
-function syncAllBuses() {
+function syncAllVehicles() {
   const bounds = map.getBounds().pad(0.25);
-  for (const key in vehicles) {
-    if (vehicles[key].mode !== "rail") syncBusVisibility(vehicles[key], bounds);
-  }
+  for (const key in vehicles) syncVisibility(vehicles[key], bounds);
 }
 
 // Route names and colours arrive with an agency's stop file, after its first buses.
@@ -89,6 +88,7 @@ function restyleRoutes(mode) {
     if (v.mode !== mode) continue;
     v.route = routeFor(mode, v.route.code) || v.route;
     styleVehicle(v);
+    syncVisibility(v);
   }
 }
 
@@ -107,8 +107,7 @@ function createVehicle(mode, id, route, data, latLng, ts) {
 
   const v = { key, mode, id, route, marker, timestamp: ts, lastSeen: Date.now(), data, anim: null };
   vehicles[key] = v;
-  if (mode === "rail") marker.addTo(layers.rail);
-  else syncBusVisibility(v);
+  syncVisibility(v);
 }
 
 // Glide to the new position, or jump when gliding would be wasted work.
@@ -215,7 +214,7 @@ function handlePosition(mode, data) {
     }
 
     moveVehicle(existing, [lat, lng]);
-    if (mode !== "rail") syncBusVisibility(existing);
+    syncVisibility(existing);
   }
 
   if (key === selectedKey) renderTripPanel();
@@ -313,7 +312,7 @@ function closeTripPanel({ keepPanel = false } = {}) {
   selectedKey = null;
   if (previous) {
     styleVehicle(previous);
-    if (previous.mode !== "rail") syncBusVisibility(previous);
+    syncVisibility(previous);
   }
   clearTripStops();
   stopPredictions();
@@ -469,12 +468,18 @@ function renderTripPanel(resetScroll = false) {
 // HEADER STATS
 // =========================
 
+function vehicleWord(mode) {
+  const kinds = feedKinds(mode).filter(kindOn);
+  if (kinds.every((k) => k === "bus")) return "buses";
+  return kinds.includes("bus") ? "vehicles" : "trains";
+}
+
 function updateVehicleCounts() {
   const counts = Object.fromEntries(MODES.map((m) => [m, 0]));
-  for (const key in vehicles) counts[vehicles[key].mode]++;
+  for (const key in vehicles) if (kindOn(vehicles[key].route.kind)) counts[vehicles[key].mode]++;
   for (const mode of MODES) {
-    if (!feeds[mode].length) continue; // layer is off and says "Hidden"
+    if (!feeds[mode].length) continue; // layer is off and says so
     if (!counts[mode] && rtFailed[mode]) setLayerCount(mode, "Unavailable");
-    else setLayerCount(mode, `${formatCount(counts[mode])} ${mode === "rail" ? "trains" : "buses"}`);
+    else setLayerCount(mode, `${formatCount(counts[mode])} ${vehicleWord(mode)}`);
   }
 }

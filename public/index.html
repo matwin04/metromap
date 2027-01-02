@@ -43,34 +43,15 @@
             </button>
           </div>
 
+          <div class="mode-filter" id="mode-filter" role="group" aria-label="Filter by mode"></div>
+
           <ul class="list-group list-group-flush layer-list" aria-label="Map layers">
-            <li class="list-group-item" data-layer-row="rail">
+            <li class="list-group-item" data-layer-row="lines">
               <div class="form-check form-switch m-0">
-                <input class="form-check-input" type="checkbox" role="switch" id="layer-rail" data-layer-toggle="rail" checked />
-                <label class="form-check-label" for="layer-rail"><i class="mdi mdi-train layer-icon" aria-hidden="true"></i>Metro Rail</label>
+                <input class="form-check-input" type="checkbox" role="switch" id="layer-lines" data-layer-toggle="lines" checked />
+                <label class="form-check-label" for="layer-lines"><i class="mdi mdi-routes layer-icon" aria-hidden="true"></i>Rail lines</label>
               </div>
-              <span class="layer-count" data-layer-count="rail">0 trains</span>
-              <ul class="legend" id="rail-legend" aria-label="Rail lines"></ul>
-            </li>
-            <li class="list-group-item" data-layer-row="bus">
-              <div class="form-check form-switch m-0">
-                <input class="form-check-input" type="checkbox" role="switch" id="layer-bus" data-layer-toggle="bus" checked />
-                <label class="form-check-label" for="layer-bus"><i class="mdi mdi-bus layer-icon" aria-hidden="true"></i>Metro Bus</label>
-              </div>
-              <span class="layer-count" data-layer-count="bus">0 buses</span>
-              <ul class="legend" id="bus-legend" aria-label="Bus service types"></ul>
-            </li>
-            <li class="list-group-item" data-layer-row="bike">
-              <div class="form-check form-switch m-0">
-                <input class="form-check-input" type="checkbox" role="switch" id="layer-bike" data-layer-toggle="bike" checked />
-                <label class="form-check-label" for="layer-bike"><i class="mdi mdi-bike layer-icon" aria-hidden="true"></i>Bike Share</label>
-              </div>
-              <span class="layer-count" data-layer-count="bike">Loading…</span>
-              <ul class="legend" aria-label="Bike availability">
-                <li><span class="legend-dot bike-ok"></span>3+ bikes</li>
-                <li><span class="legend-dot bike-low"></span>1–2</li>
-                <li><span class="legend-dot bike-empty"></span>None</li>
-              </ul>
+              <span class="layer-count" data-layer-count="lines"></span>
             </li>
             <li class="list-group-item" data-layer-row="stops">
               <div class="form-check form-switch m-0">
@@ -78,10 +59,41 @@
                 <label class="form-check-label" for="layer-stops"><i class="mdi mdi-bus-stop layer-icon" aria-hidden="true"></i>Stops</label>
               </div>
               <span class="layer-count" data-layer-count="stops">Loading…</span>
-              <ul class="legend" aria-label="Stop types">
-                <li><span class="legend-dot stop-rail"></span>Rail stations</li>
-                <li><span class="legend-dot stop-bus"></span>Bus stops (zoom in)</li>
-              </ul>
+            </li>
+            <li class="list-group-item agency-group">
+              <details id="feeds">
+                <summary>
+                  <span><i class="mdi mdi-access-point layer-icon" aria-hidden="true"></i>Feeds</span>
+                  <span class="layer-count ms-auto me-1" id="feeds-on"></span>
+                  <i class="mdi mdi-chevron-down agency-chevron" aria-hidden="true"></i>
+                </summary>
+                <div class="feed-tools">
+                  <input type="search" class="form-control form-control-sm" id="feed-search" placeholder="Find an agency" aria-label="Find an agency" autocomplete="off" />
+                  <button type="button" class="btn btn-sm btn-outline-secondary" id="feeds-all" aria-label="Show all feeds">All</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" id="feeds-none" aria-label="Hide all feeds">None</button>
+                </div>
+                <ul class="agency-list" id="feed-list" aria-label="Feeds"></ul>
+                <p class="feed-empty" id="feed-empty" hidden>No agency by that name.</p>
+              </details>
+            </li>
+            <li class="list-group-item agency-group">
+              <details>
+                <summary>
+                  <span><i class="mdi mdi-map-legend layer-icon" aria-hidden="true"></i>Map key</span>
+                  <i class="mdi mdi-chevron-down agency-chevron" aria-hidden="true"></i>
+                </summary>
+                <ul class="legend" id="rail-legend" aria-label="Metro Rail lines"></ul>
+                <ul class="legend" id="bus-legend" aria-label="Metro bus service types"></ul>
+                <ul class="legend" aria-label="Bike availability">
+                  <li><span class="legend-dot bike-ok"></span>3+ bikes</li>
+                  <li><span class="legend-dot bike-low"></span>1–2</li>
+                  <li><span class="legend-dot bike-empty"></span>None</li>
+                </ul>
+                <ul class="legend" aria-label="Stop types">
+                  <li><span class="legend-dot stop-rail"></span>Rail stations</li>
+                  <li><span class="legend-dot stop-bus"></span>Bus stops (zoom in)</li>
+                </ul>
+              </details>
             </li>
           </ul>
           <p class="feeds-link"><a href="feeds/realtime.html"><i class="mdi mdi-heart-pulse" aria-hidden="true"></i>Feed status</a></p>

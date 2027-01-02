@@ -105,9 +105,10 @@ const octaZip = zipSync({
 });
 
 // LA Metro's shape: versioned route ids, platforms under a station, no trip_headsign.
-const metroZip = (route) => zipSync({
-  "routes.txt": strToU8(`route_id,route_short_name,route_color\n${route},,0072BC\n`),
-  "trips.txt": strToU8(`route_id,service_id,trip_id,trip_headsign,direction_id\n${route},ALL,m1,,0\n`),
+const metroZip = (route, type) => zipSync({
+  "routes.txt": strToU8(`route_id,route_short_name,route_color,route_type\n${route},,0072BC,${type}\n`),
+  "trips.txt": strToU8(`route_id,service_id,trip_id,trip_headsign,direction_id,shape_id\n${route},ALL,m1,,0,s1\n`),
+  "shapes.txt": strToU8("shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence\ns1,34.05,-117.75,10\ns1,33.76,-118.19,2\n"),
   "stops.txt": strToU8("stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station\n80101,Long Beach,33.76,-118.19,0,80101S\n80101S,Long Beach,33.76,-118.19,1,\n80102,Pomona,34.05,-117.75,0,80102S\n80102S,Pomona,34.05,-117.75,1,\n"),
   "stop_times.txt": strToU8(
     `trip_id,arrival_time,departure_time,stop_id,stop_sequence,destination_code\nm1,${hms(start)},${hms(start)},80101,1,Pomona Station\nm1,${hms(start + 600)},${hms(start + 600)},80102,2,Pomona Station\n`
@@ -127,8 +128,8 @@ globalThis.fetch = async (input, init) => {
   if (url.startsWith("http://127.0.0.1")) return realFetch(input, init);
   requests.push(url);
   if (url.includes("octa.net/current/google_transit.zip")) return new Response(octaZip, { status: 200 });
-  if (url.includes("gtfs_rail.zip")) return new Response(metroZip("801"), { status: 200 });
-  if (url.includes("gtfs_bus.zip")) return new Response(metroZip("720-13207"), { status: 200 });
+  if (url.includes("gtfs_rail.zip")) return new Response(metroZip("801", 0), { status: 200 });
+  if (url.includes("gtfs_bus.zip")) return new Response(metroZip("720-13207", 3), { status: 200 });
   if (url.includes("avta.com/userfiles")) return new Response(expiredZip, { status: 200 });
   if (failNext) {
     failNext = false;
@@ -206,7 +207,7 @@ test("fills in the route and bus a trip update leaves out", async () => {
 
 test("serves an agency's stops from its static GTFS", async () => {
   const body = await (await get("/api/static/octa/stops")).json();
-  assert.deepEqual(body.routes["43"], { short: "43", desc: "Fullerton - Costa Mesa", color: "#E31837", text: "#FFFFFF", to: { 0: "Costa Mesa via Harbor" } });
+  assert.deepEqual(body.routes["43"], { short: "43", desc: "Fullerton - Costa Mesa", color: "#E31837", text: "#FFFFFF", kind: "bus", to: { 0: "Costa Mesa via Harbor" } });
   assert.deepEqual(
     body.stops.map((s) => s[0]),
     ["5001", "5002", "5003"]
@@ -330,6 +331,14 @@ test("a rail station's departures are its platforms', with the destination", asy
   const body = await (await get("/api/static/rail/stops/80101S/departures")).json();
   assert.equal(body.stopId, "80101S");
   assert.deepEqual(body.departures.map((d) => [d.routeId, d.headsign]), [["801", "Pomona Station"]]);
+});
+
+test("serves the tracks of an agency's rail routes, and none for buses", async () => {
+  const rail = await (await get("/api/static/rail/lines")).json();
+  assert.deepEqual(rail.lines, [
+    { route: "801", name: "801", color: "#0072BC", kind: "lightrail", paths: [{ shared: 0, points: [[33.76, -118.19], [34.05, -117.75]] }] }
+  ]);
+  assert.deepEqual((await (await get("/api/static/bus/lines")).json()).lines, []);
 });
 
 test("timetables too big to unzip at once are read in pieces", async () => {

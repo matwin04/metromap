@@ -65,6 +65,7 @@ function loadStops() {
         stopIndex.routes[mode] = data.routes || {};
         stopIndex.agencyLoaded[mode] = true;
         restyleRoutes(mode);
+        syncLayers(); // its routes say whether it runs trains, buses or both
         stopsLoaded();
       })
     )
@@ -168,7 +169,7 @@ function routeList(stop) {
 
 // Rail stations are always drawn. Bus stops only once zoomed in, and only near the
 // viewport, so there are a few hundred dots on the map rather than twelve thousand.
-// Other agencies' stops show only while that agency's buses are on.
+// A stop shows only while its agency's feed is on and the mode filter includes one of its routes.
 function renderStops() {
   if (!stopsOn) return;
   const zoom = map.getZoom();
@@ -176,10 +177,10 @@ function renderStops() {
   const showBus = zoom >= STOP_ZOOM;
 
   for (const mode of MODES) {
-    const modeOn = isMetro(mode) || map.hasLayer(layers[mode]);
+    const modeOn = shownLayers[mode];
     for (const id in stopIndex[mode]) {
       const stop = stopIndex[mode][id];
-      const show = modeOn && (mode === "rail" || (showBus && bounds.contains([stop.lat, stop.lon])));
+      const show = modeOn && (mode === "rail" || (showBus && bounds.contains([stop.lat, stop.lon]))) && stop.routes.some((code) => kindOn(routeKind(mode, code)));
       if (show && !stop.marker) {
         stop.marker = stopMarker(stop).addTo(layers.stops);
       } else if (!show && stop.marker) {
@@ -198,7 +199,7 @@ function updateStopCount() {
   if (!stopIndex.loaded) return setLayerCount("stops", "Loading…");
   const stations = Object.keys(stopIndex.rail).length;
   const bus = BUS_MODES.reduce((n, mode) => n + Object.keys(stopIndex[mode]).length, 0);
-  setLayerCount("stops", `${formatCount(stations)} stations · ${formatCount(bus)} stops`);
+  setLayerCount("stops", `${formatCount(stations)} rail · ${formatCount(bus)} bus`);
 }
 
 function restyleStop(sel) {

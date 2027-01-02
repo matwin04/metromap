@@ -13,6 +13,7 @@ const SCRIPTS = [
   "js/sources/schedule.js",
   "js/layers/stops.js",
   "js/sources/predictions.js",
+  "js/layers/lines.js",
   "js/layers/vehicles.js",
   "js/layers/bikeshare.js",
   "js/app.js"

@@ -7,6 +7,7 @@
 //   GET /api/gtfsrt/:agency/:feed           decoded feed as JSON (vehicles | trips | alerts)
 //                                           ?routes=20280,20281 keeps only those routes
 //   GET /api/static/:agency/stops           stops, routes and stop id aliases (from the static GTFS)
+//   GET /api/static/:agency/lines           tracks of the agency's rail lines (from shapes.txt)
 //   GET /api/static/:agency/trips/:trip     a trip's scheduled stop times
 //   GET /api/static/:agency/stops/:stop/departures   scheduled departures around now (?minutes=90)
 //   GET /api/status/:agency/realtime        is each GTFS-realtime feed up, fresh and usable? (/feeds/realtime.html)
@@ -17,7 +18,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { AGENCIES, FEED_TYPES, FeedError, filterRoutes, getFeed } from "./server/gtfsrt.js";
 import { realtimeStatus, scheduleStatus } from "./server/status.js";
-import { loadedStatic, stopDepartures, stopsFile, tripSchedule } from "./server/gtfs-static.js";
+import { linesFile, loadedStatic, stopDepartures, stopsFile, tripSchedule } from "./server/gtfs-static.js";
 
 const app = express();
 const __filename = fileURLToPath(import.meta.url);
@@ -97,6 +98,8 @@ async function sendStatic(res, maxAge, work) {
 }
 
 app.get("/api/static/:agency/stops", (req, res) => sendStatic(res, 6 * 3600, () => stopsFile(req.params.agency)));
+
+app.get("/api/static/:agency/lines", (req, res) => sendStatic(res, 6 * 3600, () => linesFile(req.params.agency)));
 
 app.get("/api/static/:agency/trips/:trip", (req, res) =>
   sendStatic(res, 600, () => tripSchedule(req.params.agency, req.params.trip, { date: /^\d{8}$/.test(req.query.date || "") ? req.query.date : null }))

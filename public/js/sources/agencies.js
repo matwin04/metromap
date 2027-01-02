@@ -10,6 +10,27 @@ const BUS_MODES = MODES.filter((m) => m !== "rail"); // everything drawn as a bu
 const isMetro = (mode) => mode === "rail" || mode === "bus";
 const OTHER_MODES = MODES.filter((m) => !isMetro(m)); // agencies besides LA Metro
 
+// Kinds of service, for the mode filter. Each route has one (server/rail-lines.js works it
+// out from the GTFS route_type).
+const KINDS = {
+  subway: { label: "Subway", icon: "mdi-subway-variant" },
+  lightrail: { label: "Light rail", icon: "mdi-tram" },
+  rail: { label: "Commuter rail", icon: "mdi-train" },
+  bus: { label: "Bus", icon: "mdi-bus" },
+  bike: { label: "Bike", icon: "mdi-bike" }
+};
+
+function routeKind(mode, code) {
+  if (mode === "rail") return RAIL_ROUTES[code]?.kind || "lightrail";
+  return routeInfo(mode, code)?.kind || GTFS_RT_AGENCIES[mode].kind || "bus";
+}
+
+// Every kind a feed has (a few agencies run both trains and buses).
+function feedKinds(mode) {
+  const codes = Object.keys(mode === "rail" ? RAIL_ROUTES : stopIndex.routes[mode]);
+  return [...new Set((codes.length ? codes : [""]).map((code) => routeKind(mode, code)))];
+}
+
 function routeFor(mode, code) {
   if (mode === "rail") return railRoute(code);
   if (mode === "bus") return busRoute(code);
@@ -43,7 +64,8 @@ function agencyRoute(mode, code) {
     badge: shortBadge(short),
     color: info?.color || agency.color,
     text: info?.text || null,
-    type: agency.name
+    type: agency.name,
+    kind: routeKind(mode, id)
   };
 }
 

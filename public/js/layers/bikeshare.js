@@ -44,7 +44,7 @@ async function refreshBikes() {
     if (bikeTimer) renderBikeStations(); // layer may have been switched off mid-fetch
   } catch (err) {
     console.error("Metro Bike Share feed failed:", err);
-    setLayerCount("bike", "Feed unavailable");
+    setLayerCount("bike", "Unavailable");
   }
 }
 
@@ -70,7 +70,6 @@ function bikeIcon(summary) {
 }
 
 function renderBikeStations() {
-  let stations = 0;
   let bikes = 0;
 
   for (const id in bikeStations) {
@@ -80,7 +79,6 @@ function renderBikeStations() {
 
     const summary = bikeSummary(station);
     const label = `${summary.level}:${summary.bikes}`;
-    stations++;
     bikes += summary.bikes;
 
     if (!station.marker) {
@@ -95,7 +93,7 @@ function renderBikeStations() {
     station.label = label;
   }
 
-  setLayerCount("bike", `${formatCount(stations)} stations · ${formatCount(bikes)} bikes`);
+  setLayerCount("bike", `${formatCount(bikes)} bikes`);
 }
 
 function bikePopup(id) {

@@ -60,6 +60,7 @@ const MAX_ARRIVALS = 15;
 const LABEL_ZOOM = 12; // bus route numbers at or above this zoom (dots below)
 const DETAIL_ZOOM = 14; // larger train markers + bike counts at or above this zoom
 const LAYERS_STORAGE_KEY = "metromap.layers";
+const KINDS_STORAGE_KEY = "metromap.modes"; // the mode filter
 const AGENCIES_OPEN_KEY = "metromap.agenciesOpen";
 const THEME_STORAGE_KEY = "metromap.theme"; // "light" | "dark", unset follows the system
 
