@@ -10,7 +10,7 @@ const BUS_MODES = MODES.filter((m) => m !== "rail"); // everything drawn as a bu
 const isMetro = (mode) => mode === "rail" || mode === "bus";
 const OTHER_MODES = MODES.filter((m) => !isMetro(m)); // agencies besides LA Metro
 
-// Kinds of service, for the mode filter. Each route has one (server/rail-lines.js works it
+// Kinds of service, for the mode filter. Each route has one (server/gtfs-static.js works it
 // out from the GTFS route_type).
 const KINDS = {
   subway: { label: "Subway", icon: "mdi-subway-variant" },
