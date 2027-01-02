@@ -292,8 +292,7 @@
         "alerts": "https://citycommbus.com/gtfs-rt/alerts"
       },
       "static": [
-        "https://citycommbus.com/gtfs",
-        "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-california-commerce-municipal-bus-lines-gtfs-994.zip?alt=media"
+        "https://citycommbus.com/gtfs"
       ]
     },
     "lametro": {
@@ -330,19 +329,6 @@
       },
       "static": [
         "https://metrolinktrains.com/globalassets/about/gtfs/gtfs.zip"
-      ]
-    },
-    "sdmts": {
-      "type": "gtfs-rt",
-      "predictions": "gtfs-rt",
-      "name": "San Diego MTS",
-      "routeWord": "Line",
-      "realtime": {
-        "vehicles": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-mts~rt~onebusaway~rt&feed_type=vehicle",
-        "trips": "https://birch.catenarymaps.org/gtfs_rt?feed_id=f-mts~rt~onebusaway~rt&feed_type=trip"
-      },
-      "static": [
-        "https://www.sdmts.com/google_transit_files/google_transit.zip"
       ]
     },
     "beachcities": {
