@@ -51,6 +51,7 @@ const feeds = {
   ])
 };
 
+const VEO = "https://cluster-prod.veoride.com/api/shares/name/xla/gbfs";
 const gbfs = {
   "https://v2.test/gbfs.json": { data: { en: { feeds: [{ name: "station_information", url: "https://v2.test/info" }, { name: "station_status", url: "https://v2.test/status" }] } } },
   "https://v2.test/info": { data: { stations: [{ station_id: 7, name: "Pier", lat: 34, lon: -118 }, { station_id: 8, name: "No place" }] } },
@@ -59,7 +60,29 @@ const gbfs = {
   "https://v3.test/info": { data: { stations: [{ station_id: "a", name: [{ text: "Muelle", language: "es" }, { text: "Pier", language: "en" }], lat: 34, lon: -118 }] } },
   "https://v3.test/status": { data: { stations: [{ station_id: "a", num_vehicles_available: 3, num_docks_available: 1, is_renting: false, last_reported: "2023-11-14T22:13:20Z" }] } },
   "https://gbfs.bcycle.com/bcycle_lametro/station_information.json": { data: { stations: [{ station_id: "bcycle_1", name: "7th & Flower", address: "700 Flower", lat: 34.05, lon: -118.26 }] } },
-  "https://gbfs.bcycle.com/bcycle_lametro/station_status.json": { data: { stations: [{ station_id: "bcycle_1", num_bikes_available: 9, num_bikes_available_types: { electric: 2, classic: 7 }, num_docks_available: 11 }] } }
+  "https://gbfs.bcycle.com/bcycle_lametro/station_status.json": { data: { stations: [{ station_id: "bcycle_1", num_bikes_available: 9, num_bikes_available_types: { electric: 2, classic: 7 }, num_docks_available: 11 }] } },
+  // Veo's feed has no stations, and its bikes' types are in their own file
+  [VEO]: { version: "2.2", data: { en: { feeds: ["free_bike_status", "vehicle_types"].map((name) => ({ name, url: `${VEO}/${name}` })) } } },
+  [`${VEO}/vehicle_types`]: {
+    data: { vehicle_types: [{ vehicle_type_id: "1", form_factor: "scooter", propulsion_type: "electric", max_range_meters: 52800 }, { vehicle_type_id: "3", form_factor: "bicycle", propulsion_type: "electric", max_range_meters: 67000 }, { vehicle_type_id: "9", form_factor: "car" }] }
+  },
+  [`${VEO}/free_bike_status`]: {
+    last_updated: 1798872325,
+    data: {
+      bikes: [
+        { bike_id: "a", lat: 34.06, lon: -118.44, is_reserved: false, is_disabled: false, vehicle_type_id: "3", current_range_meters: 32775, rental_uris: { android: "https://veo.test/?n=1", ios: "https://veo.test/?n=1" } },
+        { bike_id: "b", lat: 34.01, lon: -118.47, is_reserved: false, is_disabled: false, vehicle_type_id: "1", rental_uris: { android: "javascript:1", ios: "javascript:1" } },
+        { bike_id: "reserved", lat: 34.01, lon: -118.47, is_reserved: true, is_disabled: false, vehicle_type_id: "1" },
+        { bike_id: "broken", lat: 34.01, lon: -118.47, is_reserved: false, is_disabled: true, vehicle_type_id: "1" },
+        { bike_id: "docked", lat: 34.01, lon: -118.47, station_id: "7", vehicle_type_id: "3" },
+        { bike_id: "car", lat: 34.01, lon: -118.47, vehicle_type_id: "9" },
+        { bike_id: "nowhere", vehicle_type_id: "1" }
+      ]
+    }
+  },
+  "https://loose3.test/gbfs.json": { data: { feeds: [{ name: "vehicle_status", url: "https://loose3.test/vehicles" }] } },
+  "https://loose3.test/vehicles": { last_updated: "2023-11-14T22:13:20Z", data: { vehicles: [{ vehicle_id: "x", lat: 34, lon: -118 }] } },
+  "https://empty.test/gbfs.json": { data: { feeds: [] } }
 };
 
 const realFetch = globalThis.fetch;
@@ -158,24 +181,42 @@ test("alerts are in English, current, and only link to web pages", async () => {
 });
 
 test("bike share reads any GBFS version, by folder or gbfs.json", async () => {
-  const metro = await (await get("/api/bikeshare/metro/stations")).json();
+  const metro = await (await get("/api/bikeshare/metro")).json();
   assert.deepEqual([metro.stations[0].bikes, metro.stations[0].docks, metro.stations[0].open, metro.stations[0].types.electric], [9, 11, true, 2]);
   BIKE_SYSTEMS.v2 = { name: "Two", gbfs: "https://v2.test/gbfs.json" };
   BIKE_SYSTEMS.v3 = { name: "Three", gbfs: "https://v3.test/gbfs.json" };
-  const v2 = (await (await get("/api/bikeshare/v2/stations")).json()).stations;
-  const v3 = (await (await get("/api/bikeshare/v3/stations")).json()).stations;
+  const v2 = (await (await get("/api/bikeshare/v2")).json()).stations;
+  const v3 = (await (await get("/api/bikeshare/v3")).json()).stations;
   delete BIKE_SYSTEMS.v2;
   delete BIKE_SYSTEMS.v3;
   assert.deepEqual(v2.map((s) => [s.id, s.name, s.bikes, s.open, s.reported]), [["7", "Pier", 4, true, 1700000000]]);
   assert.deepEqual(v3.map((s) => [s.id, s.name, s.bikes, s.open, s.reported]), [["a", "Pier", 3, false, 1700000000]]);
-  assert.equal((await get("/api/bikeshare/nope/stations")).status, 404);
+  assert.equal((await get("/api/bikeshare/nope")).status, 404);
+});
+
+test("bikes and scooters without stations: only the ones free to rent", async () => {
+  const veo = await (await get("/api/bikeshare/veo")).json();
+  assert.deepEqual(veo.stations, []);
+  assert.equal(veo.updated, 1798872325);
+  assert.deepEqual(veo.vehicles, [
+    { id: "a", kind: "bike", electric: true, lat: 34.06, lon: -118.44, range: 32775, rent: "https://veo.test/?n=1" },
+    { id: "b", kind: "scooter", electric: true, lat: 34.01, lon: -118.47, range: null, rent: null }
+  ]);
+  BIKE_SYSTEMS.v3 = { name: "Three", gbfs: "https://loose3.test/gbfs.json" };
+  BIKE_SYSTEMS.empty = { name: "Empty", gbfs: "https://empty.test/gbfs.json" };
+  const v3 = await (await get("/api/bikeshare/v3")).json();
+  const empty = (await get("/api/bikeshare/empty")).status;
+  delete BIKE_SYSTEMS.v3;
+  delete BIKE_SYSTEMS.empty;
+  assert.deepEqual([v3.vehicles.map((v) => [v.id, v.kind]), v3.updated], [[["x", "bike"]], 1700000000]);
+  assert.equal(empty, 502);
 });
 
 test("agency pages have the right tabs, and every address that isn't one is a 404", async () => {
   const names = async (path) => [...(await (await get(path)).text()).matchAll(/class="nav-link[^>]*>([^<]+)</g)].map((m) => m[1]);
   assert.deepEqual(await names("/agencies/octa"), ["Overview", "Routes", "Stops", "Schedules", "Vehicles", "Alerts"]);
   assert.deepEqual(await names("/agencies/rail/routes/801"), ["Overview", "Routes", "Stations", "Schedules", "Vehicles"]);
-  for (const path of ["/agencies", "/agencies/octa/stops/1", "/agencies/octa/trips/A", "/agencies/octa/schedules", "/bikeshare", "/bikeshare/metro"]) {
+  for (const path of ["/agencies", "/agencies/octa/stops/1", "/agencies/octa/trips/A", "/agencies/octa/schedules", "/bikeshare", "/bikeshare/metro", "/bikeshare/veo"]) {
     const res = await get(path);
     assert.equal(res.status, 200, path);
     const html = await res.text();

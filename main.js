@@ -16,7 +16,8 @@
 //   GET /api/status/:agency/schedule        is each static GTFS download up and current? (/feeds/schedules)
 //   GET /api/explore/:agency/…              what the agency pages show (server/explore.js): summary, routes,
 //                                           routes/:route (?date=YYYYMMDD), stops, stops/:stop, vehicles, trips/:trip, alerts
-//   GET /api/bikeshare/:system/stations     a bike share system's stations and live counts (server/gbfs.js)
+//   GET /api/bikeshare/:system              a bike share system's stations with live counts, and the bikes and
+//                                           scooters it has parked without stations (server/gbfs.js)
 //   GET /public/data/agencies.json          every agency: names, colours, logos, feed URLs (static file)
 import express from "express";
 import { engine } from "express-handlebars";
@@ -25,7 +26,7 @@ import { fileURLToPath } from "url";
 import { AGENCIES, FEED_TYPES, FeedError, filterRoutes, getFeed } from "./server/gtfsrt.js";
 import { agencyAlerts, agencyRoutes, agencyStops, agencySummary, agencyVehicles, routeTimetable, stopBoard, tripDetail } from "./server/explore.js";
 import pages from "./server/pages.js";
-import { bikeStations } from "./server/gbfs.js";
+import { bikeShare } from "./server/gbfs.js";
 import { realtimeStatus, scheduleStatus } from "./server/status.js";
 import { linesFile, loadedStatic, stopDepartures, stopsFile, tripSchedule } from "./server/gtfs-static.js";
 
@@ -154,7 +155,7 @@ app.get("/api/explore/:agency/alerts", (req, res) => sendStatic(res, 60, () => a
 // BIKE SHARE: GBFS feeds (see gbfs.js)
 // =============================================
 
-app.get("/api/bikeshare/:system/stations", (req, res) => sendStatic(res, 30, () => bikeStations(req.params.system)));
+app.get("/api/bikeshare/:system", (req, res) => sendStatic(res, 30, () => bikeShare(req.params.system)));
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isMain && !process.env.VERCEL && !process.env.NOW_REGION) {

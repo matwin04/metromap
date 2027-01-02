@@ -427,6 +427,18 @@ body {
   font-size: 12px;
 }
 
+/* bikes and scooters parked without a station, in their system's colour */
+.bike-pin.ride {
+  background: var(--route);
+}
+
+.is-detail .bike-pin.ride {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 14px;
+}
+
 /* =========================
    POPUPS + TOOLTIPS
 ========================= */

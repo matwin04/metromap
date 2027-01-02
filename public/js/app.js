@@ -60,7 +60,7 @@ const kindOn = (kind) => kindPrefs[kind] !== false;
 
 // What a layer's mode filter depends on; null for layers that aren't a feed.
 function layerKinds(name) {
-  if (isBike(name)) return ["bike"];
+  if (isBike(name)) return bikeSystem(name).kinds || ["bike"];
   return MODES.includes(name) ? feedKinds(name) : null;
 }
 
@@ -92,6 +92,7 @@ function syncLayers() {
   if (selected && !kindOn(selected.route.kind)) closeTripPanel();
   syncAllVehicles();
   updateVehicleCounts();
+  for (const name of BIKE_LAYERS) if (shownLayers[name]) renderBikes(name);
   renderStops();
   renderLines();
   const on = FEED_LAYERS.filter((name) => layerPrefs[name] !== false).length;
@@ -114,7 +115,7 @@ function showOnly(name) {
   const kinds = layerKinds(name);
   if (!kinds.some(kindOn)) kinds.forEach((k) => (kindPrefs[k] = true));
   setFeeds([...FEED_LAYERS, ...BIKE_LAYERS], (other) => other === name);
-  const places = isBike(name) ? Object.values(bikeStations[name]).map((s) => s.info) : Object.values(stopIndex[name]);
+  const places = isBike(name) ? bikePlaces(name) : Object.values(stopIndex[name]);
   const points = places.filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon)).map((p) => [p.lat, p.lon]);
   if (points.length && !points.some((p) => map.getBounds().contains(p))) map.fitBounds(points, { padding: [40, 40] });
 }
@@ -139,7 +140,7 @@ const FEED_ICONS = { rail: "mdi-train", bus: "mdi-bus" };
 // The agency's Wikimedia Commons logo, or an icon in its colour. A logo that
 // fails to load swaps itself for the icon.
 function agencyIcon(name, a) {
-  const icon = isBike(name) ? KINDS.bike.icon : FEED_ICONS[name] || KINDS[a.kind || "bus"].icon;
+  const icon = isBike(name) ? KINDS[layerKinds(name).at(-1)].icon : FEED_ICONS[name] || KINDS[a.kind || "bus"].icon;
   const fallback = `<i class="mdi ${icon} layer-icon" style="color:${name === "rail" ? "var(--strong)" : esc(a.color)}" aria-hidden="true"></i>`;
   if (!a.logo || FEED_ICONS[name]) return fallback; // Metro's feeds share a logo, so icons tell them apart
   return `<img class="agency-logo" src="${esc(logoUrl(a.logo, 40))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback="${esc(fallback)}" onerror="this.outerHTML=this.dataset.fallback">`;

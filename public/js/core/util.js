@@ -41,6 +41,15 @@ function formatCount(n) {
   return Number(n || 0).toLocaleString();
 }
 
+// What share systems park on the street (kinds from server/gbfs.js).
+const RIDES = {
+  bike: { one: "bike", many: "bikes", label: "Bikes", icon: "mdi-bike" },
+  scooter: { one: "scooter", many: "scooters", label: "Scooters", icon: "mdi-scooter" }
+};
+
+const rideName = (r) => (r.kind === "scooter" ? "Scooter" : r.electric ? "E-bike" : "Bike");
+const rideRange = (r) => (r.range == null ? "" : `${Math.round(r.range / 1609.34)} mi of battery left`);
+
 // Inline style for a route's colours (CSS uses --route, and --route-text when the
 // agency gives a text colour).
 function routeStyle(route) {
